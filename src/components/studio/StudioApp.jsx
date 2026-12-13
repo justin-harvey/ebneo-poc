@@ -32,6 +32,38 @@ function slugify(s) {
     .slice(0, 90);
 }
 
+// ---------------------------------------------------------------------------
+// Unsaved-changes guard. Each editing view registers whether it has unsaved
+// edits; navigation inside Studio (tabs, Back buttons, Guide, Sign out) asks
+// confirmLeave() first, and closing/reloading the browser tab gets the
+// browser's own "Leave site?" prompt.
+// ---------------------------------------------------------------------------
+const dirtyViews = new Set();
+
+function onBeforeUnload(e) {
+  if (dirtyViews.size === 0) return;
+  e.preventDefault();
+  e.returnValue = '';
+}
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', onBeforeUnload);
+
+function useUnsavedGuard(key, isDirty) {
+  useEffect(() => {
+    if (isDirty) dirtyViews.add(key); else dirtyViews.delete(key);
+    return () => { dirtyViews.delete(key); };
+  }, [key, isDirty]);
+}
+
+function confirmLeave() {
+  if (dirtyViews.size === 0) return true;
+  const ok = window.confirm('You have unsaved changes. Leave without saving them?');
+  if (ok) dirtyViews.clear();
+  return ok;
+}
+
+// Stable comparison of an editable row against its last-saved snapshot.
+const snap = (v) => JSON.stringify(v ?? null);
+
 const BRAND_GREEN = '#70b030';
 const BRAND_BLUE = '#0070c0';
 
@@ -367,7 +399,7 @@ const EMPTY = {
   body: SCAFFOLD,
 };
 
-function Editor({ id, userId, onBack }) {
+function Editor({ id, userId, onBack, onLeave }) {
   const isNew = !id;
   const [row, setRow] = useState(isNew ? EMPTY : null);
   const [slugTouched, setSlugTouched] = useState(!isNew);
@@ -375,13 +407,15 @@ function Editor({ id, userId, onBack }) {
   const [loadingTallies, setLoadingTallies] = useState(false);
   const [msg, setMsg] = useState(null); // {kind,text}
   const [uploading, setUploading] = useState(false);
+  const [saved, setSaved] = useState(isNew ? snap(EMPTY) : null);
+  useUnsavedGuard('commentary', row !== null && saved !== null && snap(row) !== saved);
 
   useEffect(() => {
     if (isNew) return;
     supabase.from('commentaries').select('*').eq('id', id).single()
       .then(({ data, error }) => {
         if (error) setMsg({ kind: 'err', text: error.message });
-        else setRow(data);
+        else { setRow(data); setSaved(snap(data)); }
       });
   }, [id]);
 
@@ -454,7 +488,10 @@ function Editor({ id, userId, onBack }) {
       return;
     }
     if (inserted?.id) setSlugTouched(true);
-    setRow((r) => ({ ...r, id: inserted?.id ?? r.id, status: newStatus }));
+    const newId = inserted?.id ?? row.id;
+    setRow((r) => ({ ...r, id: newId, status: newStatus }));
+    // Snapshot what was actually sent, so edits typed during the save stay "unsaved".
+    setSaved(snap({ ...row, id: newId, status: newStatus }));
     setMsg({
       kind: 'ok',
       text: newStatus === 'published'
@@ -470,7 +507,7 @@ function Editor({ id, userId, onBack }) {
     const { error } = await supabase.from('commentaries').delete().eq('id', row.id);
     setBusy(false);
     if (error) setMsg({ kind: 'err', text: error.message });
-    else onBack();
+    else { dirtyViews.delete('commentary'); onBack(); }
   }
 
   if (!row) return <div className="st-card">Loading…</div>;
@@ -478,7 +515,7 @@ function Editor({ id, userId, onBack }) {
   return (
     <div>
       <div className="st-toolbar" style={{ marginBottom: '1rem' }}>
-        <button className="st-btn" onClick={onBack}>← Back to list</button>
+        <button className="st-btn" onClick={onLeave}>← Back to list</button>
         <div className="st-spacer" />
         <span className={`st-badge ${row.status}`}>{row.status}</span>
         <button className="st-btn" onClick={() => save('draft')} disabled={busy}>Save draft</button>
@@ -595,12 +632,26 @@ function RosterManager() {
   const [msg, setMsg] = useState(null);
   const [savingGrp, setSavingGrp] = useState(null);
   const [uploadingId, setUploadingId] = useState(null);
+  const [saved, setSaved] = useState(null); // { board: snap, founders: snap }
+
+  const groupSnap = (ms, grp) => snap((ms || []).filter((m) => m.grp === grp)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map(({ name, role, aff, img, x, linkedin }) => ({ name, role, aff, img, x, linkedin })));
+  const dirtyGroups = members && saved
+    ? ROSTER_GROUPS.filter(({ grp }) => groupSnap(members, grp) !== saved[grp]).map((g) => g.grp)
+    : [];
+  useUnsavedGuard('roster', dirtyGroups.length > 0);
 
   function load() {
     supabase.from('roster_members')
       .select('id,grp,name,role,aff,img,x,linkedin,sort_order')
       .order('grp', { ascending: true }).order('sort_order', { ascending: true })
-      .then(({ data, error }) => { if (error) setErr(error.message); else setMembers(data || []); });
+      .then(({ data, error }) => {
+        if (error) { setErr(error.message); return; }
+        const ms = data || [];
+        setMembers(ms);
+        setSaved(Object.fromEntries(ROSTER_GROUPS.map(({ grp }) => [grp, groupSnap(ms, grp)])));
+      });
   }
   useEffect(load, []);
 
@@ -645,16 +696,26 @@ function RosterManager() {
       img: m.img || '', x: m.x || '', linkedin: m.linkedin || '', sort_order: i,
     }));
     // Replace the whole group so order + removals always mirror what you see.
-    const del = await supabase.from('roster_members').delete().eq('grp', grp);
-    if (del.error) { setSavingGrp(null); setMsg({ kind: 'err', text: del.error.message }); return; }
-    if (rows.length) {
-      const ins = await supabase.from('roster_members').insert(rows);
-      if (ins.error) { setSavingGrp(null); setMsg({ kind: 'err', text: ins.error.message }); return; }
+    // One transaction server-side (migration 0005): a dropped connection can no
+    // longer leave the list half-saved or empty.
+    let { data: fresh, error } = await supabase.rpc('replace_roster_group', { p_grp: grp, p_rows: rows });
+    if (error && error.code === 'PGRST202') {
+      // 0005 not applied yet: fall back to the old two-step save.
+      const del = await supabase.from('roster_members').delete().eq('grp', grp);
+      error = del.error;
+      if (!error && rows.length) {
+        const ins = await supabase.from('roster_members').insert(rows).select('id,grp,name,role,aff,img,x,linkedin,sort_order');
+        error = ins.error; fresh = ins.data;
+      } else fresh = [];
     }
     setSavingGrp(null);
+    if (error) { setMsg({ kind: 'err', text: error.message }); return; }
     const label = ROSTER_GROUPS.find((g) => g.grp === grp)?.label || grp;
     setMsg({ kind: 'ok', text: `Saved the ${label} list. A rebuild has started; the Team page updates in a minute or two.` });
-    load();
+    // Refresh only this list, so unsaved edits in the other list are kept.
+    const savedRows = fresh || [];
+    setMembers((ms) => [...(ms || []).filter((m) => m.grp !== grp), ...savedRows]);
+    setSaved((sv) => ({ ...sv, [grp]: groupSnap(savedRows, grp) }));
   }
 
   if (err) return <div className="st-note err">{err}</div>;
@@ -679,6 +740,7 @@ function RosterManager() {
             <div className="st-toolbar" style={{ marginBottom: '.6rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.05rem', color: BRAND_BLUE }}>{label}</h2>
               <span className="st-help">{list.length} people</span>
+              {dirtyGroups.includes(grp) && <span className="st-help" style={{ color: '#b45309', fontWeight: 600 }}>Unsaved changes</span>}
               <div className="st-spacer" />
               <button className="st-btn" onClick={() => addMember(grp)}>+ Add person</button>
               <button className="st-btn primary" onClick={() => saveGroup(grp)} disabled={savingGrp === grp}
@@ -738,6 +800,8 @@ function PollManager() {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loadingTallies, setLoadingTallies] = useState(false);
+  const [editingSaved, setEditingSaved] = useState(null); // snapshot of `editing` when opened
+  useUnsavedGuard('poll', editing !== null && snap(editing) !== editingSaved);
 
   function load() {
     supabase.from('polls').select('*').order('month', { ascending: false })
@@ -745,8 +809,15 @@ function PollManager() {
   }
   useEffect(load, []);
 
-  function openNew() { setMsg(null); setEditing({ ...EMPTY_POLL, options: [{ ...EMPTY_OPTION }, { ...EMPTY_OPTION }] }); }
-  function openEdit(p) { setMsg(null); setEditing(JSON.parse(JSON.stringify(p))); }
+  function openNew() {
+    const fresh = { ...EMPTY_POLL, options: [{ ...EMPTY_OPTION }, { ...EMPTY_OPTION }] };
+    setMsg(null); setEditing(fresh); setEditingSaved(snap(fresh));
+  }
+  function openEdit(p) {
+    const copy = JSON.parse(JSON.stringify(p));
+    setMsg(null); setEditing(copy); setEditingSaved(snap(copy));
+  }
+  function closeEditor() { if (confirmLeave()) setEditing(null); }
 
   const setField = (k, v) => setEditing((e) => ({ ...e, [k]: v }));
   const setOption = (i, k, v) =>
@@ -828,6 +899,7 @@ function PollManager() {
       return;
     }
     setMsg({ kind: 'ok', text: 'Poll saved. A rebuild has started; the Vote page updates in a minute or two.' });
+    dirtyViews.delete('poll');
     setEditing(null); load();
   }
 
@@ -847,7 +919,7 @@ function PollManager() {
     return (
       <div>
         <div className="st-toolbar" style={{ marginBottom: '1rem' }}>
-          <button className="st-btn" onClick={() => setEditing(null)}>← Back to polls</button>
+          <button className="st-btn" onClick={closeEditor}>← Back to polls</button>
           <div className="st-spacer" />
           <button className="st-btn primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save poll'}</button>
         </div>
@@ -1084,8 +1156,11 @@ export default function StudioApp() {
 
   // Tour navigation: jump to a tab and reset to its list so anchored elements exist.
   function goTo(t) { setTab(t); setView({ name: 'list' }); }
+  // User-initiated navigation away from the current view: check for unsaved edits first.
+  function navigate(t) { if (confirmLeave()) goTo(t); }
+  function signOut() { if (confirmLeave()) supabase.auth.signOut(); }
   // Full walkthrough (header "Guide" button + first-run): every step.
-  function startTour() { goTo('commentaries'); setTour({ steps: TOUR_STEPS, i: 0 }); }
+  function startTour() { if (!confirmLeave()) return; goTo('commentaries'); setTour({ steps: TOUR_STEPS, i: 0 }); }
   // Contextual help: only the steps for the tab you're on right now.
   function startPageTour() {
     const steps = TOUR_STEPS.filter((s) => s.tab === tab);
@@ -1149,7 +1224,7 @@ export default function StudioApp() {
         <div className="who">
           <span>{session.user.email}{editor.role === 'admin' ? ' · admin' : ''}</span>
           <button className="st-btn ghost" onClick={startTour} title="Replay the guided walkthrough">❔ Guide</button>
-          <button className="st-btn ghost" onClick={() => supabase.auth.signOut()}>Sign out</button>
+          <button className="st-btn ghost" onClick={signOut}>Sign out</button>
         </div>
       </header>
       <DbHealth />
@@ -1163,7 +1238,7 @@ export default function StudioApp() {
             <button
               key={t.id}
               className={`st-tab ${tab === t.id ? 'active' : ''}`}
-              onClick={() => { setTab(t.id); setView({ name: 'list' }); }}
+              onClick={() => navigate(t.id)}
             >
               {t.label}<Info text={t.tip} tabIndex={-1} />
             </button>
@@ -1187,7 +1262,8 @@ export default function StudioApp() {
           />
         )}
         {tab === 'commentaries' && view.name === 'edit' && (
-          <Editor id={view.id} userId={session.user.id} onBack={() => setView({ name: 'list' })} />
+          <Editor id={view.id} userId={session.user.id} onBack={() => setView({ name: 'list' })}
+            onLeave={() => { if (confirmLeave()) setView({ name: 'list' }); }} />
         )}
         {tab === 'rosters' && <RosterManager />}
         {tab === 'polls' && <PollManager />}

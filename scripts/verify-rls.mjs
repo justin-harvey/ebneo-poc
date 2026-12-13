@@ -5,6 +5,11 @@
 //   2. an INVITED editor (row in public.editors) can read and write commentaries.
 //   3. a NON-invited authenticated user is blocked (invite-only is enforced in the
 //      database, not just by the disabled-signup setting).
+//   4. the 0004 tables: roster_members + polls are editor-only (anon/outsider see
+//      nothing and cannot write); poll_tallies is deny-all to every browser role.
+//   5. the 0005 RPCs: cast_vote is service-role only; replace_roster_group is
+//      editor-only (probed with an invalid payload, so the live roster is never
+//      touched). Reported as SKIP if 0005 is not applied yet.
 //
 // Creates two throwaway auth users (via the admin API, with temporary passwords so
 // the script can obtain a JWT without email round-trips) and deletes them at the end.
@@ -100,6 +105,58 @@ async function main() {
     if (error) pass(`outsider write blocked (${error.code || error.message})`);
     else fail('outsider insert SUCCEEDED — LEAK');
   }
+
+  console.log('--- 4. rosters / polls / tallies (0004) ---');
+  const readOnly = async (client, who, table, expectRows) => {
+    const { data, error } = await client.from(table).select('*').limit(1);
+    const n = data ? data.length : 0;
+    if (expectRows) {
+      if (error) fail(`${who} read ${table} blocked (${error.message})`);
+      else if (n > 0) pass(`${who} can read ${table}`);
+      else fail(`${who} read ${table} returned 0 rows (expected data)`);
+    } else if (error) pass(`${who} read ${table} blocked (${error.code || error.message})`);
+    else if (n === 0) pass(`${who} read ${table} returns 0 rows`);
+    else fail(`${who} read ${table} returned ${n} row(s) — LEAK`);
+  };
+  const writeBlocked = async (client, who, table, row) => {
+    const { error } = await client.from(table).insert(row);
+    if (error) pass(`${who} write ${table} blocked (${error.code || error.message})`);
+    else fail(`${who} insert into ${table} SUCCEEDED — LEAK`);
+  };
+  const testMonth = '1999-01'; // never a real ballot month
+  for (const [client, who] of [[anon, 'anon'], [out, 'outsider']]) {
+    await readOnly(client, who, 'roster_members', false);
+    await readOnly(client, who, 'polls', false);
+    await readOnly(client, who, 'poll_tallies', false);
+    await writeBlocked(client, who, 'roster_members', { grp: 'board', name: `rls-${stamp}` });
+    await writeBlocked(client, who, 'polls', { month: testMonth });
+    await writeBlocked(client, who, 'poll_tallies', { month: testMonth, tallies: { 0: 999 } });
+  }
+  await readOnly(ed, 'editor', 'roster_members', true);
+  await readOnly(ed, 'editor', 'polls', true);
+  await readOnly(ed, 'editor', 'poll_tallies', false); // runtime state: service role only
+  await writeBlocked(ed, 'editor', 'poll_tallies', { month: testMonth, tallies: { 0: 999 } });
+
+  console.log('--- 5. RPCs (0005) ---');
+  const missing = (e) => e && e.code === 'PGRST202';
+  for (const [client, who] of [[anon, 'anon'], [out, 'outsider'], [ed, 'editor']]) {
+    const { error } = await client.rpc('cast_vote', { p_month: testMonth, p_option: 0 });
+    if (missing(error)) { console.log(`  SKIP  cast_vote not deployed (apply 0005)`); break; }
+    if (error) pass(`${who} cannot call cast_vote (${error.code || error.message})`);
+    else fail(`${who} called cast_vote — vote stuffing possible`);
+  }
+  // Invalid payload (blank name): an editor gets the validation error (23514),
+  // anyone else is refused before that (42501). Either way nothing is written.
+  const probe = { p_grp: 'board', p_rows: [{ name: '' }] };
+  for (const [client, who, want] of [[anon, 'anon', null], [out, 'outsider', '42501'], [ed, 'editor', '23514']]) {
+    const { error } = await client.rpc('replace_roster_group', probe);
+    if (missing(error)) { console.log(`  SKIP  replace_roster_group not deployed (apply 0005)`); break; }
+    if (!error) fail(`${who} replace_roster_group returned OK on an invalid payload`);
+    else if (want === null || error.code === want) pass(`${who} replace_roster_group → ${error.code || error.message}`);
+    else fail(`${who} replace_roster_group → ${error.code} (expected ${want}): ${error.message}`);
+  }
+  // Belt and braces: the probes must not have left a tally row behind.
+  await admin.from('poll_tallies').delete().eq('month', testMonth);
 
   // cleanup: remove test draft + editor rows + auth users
   await admin.from('commentaries').delete().eq('slug', draftSlug);

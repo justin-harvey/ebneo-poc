@@ -53,14 +53,14 @@ export default async (req) => {
   const optionCount = Array.isArray(poll.options) ? poll.options.length : 0;
   if (option >= optionCount) return json({ error: 'bad_option' }, { status: 400 });
 
-  // Current tallies for the month ({} if none yet).
-  const { data: existing, error: readErr } = await supabase
-    .from('poll_tallies')
-    .select('tallies')
-    .eq('month', month)
-    .maybeSingle();
-  if (readErr) return json({ error: 'read_failed' }, { status: 500 });
-  const tallies = existing?.tallies || {};
+  const readTallies = async () => {
+    const { data, error } = await supabase
+      .from('poll_tallies')
+      .select('tallies')
+      .eq('month', month)
+      .maybeSingle();
+    return { tallies: data?.tallies || {}, error };
+  };
 
   // Already voted this month from this browser? Return current tallies, don't double-count.
   const voteCookie = `ebneo_voted_${month}`;
@@ -68,14 +68,29 @@ export default async (req) => {
   const already = cookie
     .split(';')
     .some((c) => c.trim().startsWith(`${voteCookie}=`));
-  if (already) return json({ already: true, tallies });
+  if (already) {
+    const { tallies, error } = await readTallies();
+    if (error) return json({ error: 'read_failed' }, { status: 500 });
+    return json({ already: true, tallies });
+  }
 
-  const key = String(option);
-  tallies[key] = (tallies[key] || 0) + 1;
-
-  const { error: writeErr } = await supabase
-    .from('poll_tallies')
-    .upsert({ month, tallies }, { onConflict: 'month' });
+  // Atomic increment in one SQL statement (migration 0005), so concurrent votes
+  // can't overwrite each other.
+  let { data: tallies, error: writeErr } = await supabase.rpc('cast_vote', {
+    p_month: month,
+    p_option: option,
+  });
+  if (writeErr && writeErr.code === 'PGRST202') {
+    // 0005 not applied yet: legacy read-modify-write (racy under concurrency).
+    const cur = await readTallies();
+    if (cur.error) return json({ error: 'read_failed' }, { status: 500 });
+    tallies = cur.tallies;
+    const key = String(option);
+    tallies[key] = (tallies[key] || 0) + 1;
+    ({ error: writeErr } = await supabase
+      .from('poll_tallies')
+      .upsert({ month, tallies }, { onConflict: 'month' }));
+  }
   if (writeErr) return json({ error: 'write_failed' }, { status: 500 });
 
   // 180-day cookie, SameSite=Lax, Secure (Netlify serves HTTPS).
