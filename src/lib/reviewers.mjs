@@ -83,10 +83,12 @@ function splitLine(line) {
   return { names, rest };
 }
 
-/** Extract the raw "Reviewed By" block from a commentary's markdown body. */
+/** Extract the raw "Reviewed By" (or fallback "Authors") block from a commentary's markdown body. */
 export function reviewedByBlock(body) {
   const m = /^##\s+Reviewed By\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(body ?? '');
-  return m ? m[1].trim() : '';
+  if (m) return m[1].trim();
+  const alt = /^#{2,3}\s+\*{0,2}Authors:?\*{0,2}\s*\n([\s\S]*?)(?=^#{2,3}\s|^Corresponding\s+Author\b|^\*{0,2}Type of investigation\b|(?![\s\S]))/im.exec(body ?? '');
+  return alt ? alt[1].trim() : '';
 }
 
 /**
@@ -108,7 +110,7 @@ export function parseReviewers(body) {
     if (/^(corresponding|email|e-mail|telephone|tel|phone)\b/i.test(line)) continue;
     const { names, rest } = splitLine(line);
     for (const name of names) people.push({ name, affiliation: [] });
-    const text = (names.length ? rest : line).replace(/^institution\s*:\s*/i, '').trim();
+    const text = (names.length ? rest : line).replace(/^(?:institution|affiliations?)\s*:\s*/i, '').trim();
     if (!text || !people.length) continue;
     if (/@|https?:\/\//i.test(text)) continue; // emails, urls
     people[people.length - 1].affiliation.push(text);
