@@ -41,6 +41,18 @@ export default async (req) => {
   if (!Number.isInteger(option) || option < 0 || option >= MAX_OPTIONS)
     return json({ error: 'bad_option' }, { status: 400 });
 
+  // Verify the poll exists, is currently open, and the chosen option index is in bounds.
+  const { data: poll, error: pollErr } = await supabase
+    .from('polls')
+    .select('status,options')
+    .eq('month', month)
+    .maybeSingle();
+  if (pollErr) return json({ error: 'read_failed' }, { status: 500 });
+  if (!poll) return json({ error: 'poll_not_found' }, { status: 404 });
+  if (poll.status !== 'open') return json({ error: 'poll_closed' }, { status: 409 });
+  const optionCount = Array.isArray(poll.options) ? poll.options.length : 0;
+  if (option >= optionCount) return json({ error: 'bad_option' }, { status: 400 });
+
   // Current tallies for the month ({} if none yet).
   const { data: existing, error: readErr } = await supabase
     .from('poll_tallies')

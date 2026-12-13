@@ -10,6 +10,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.js';
 
 const SECTIONS = [
@@ -229,6 +230,7 @@ function Login() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadingTallies, setLoadingTallies] = useState(false);
   const [err, setErr] = useState('');
 
   async function send(e) {
@@ -370,6 +372,7 @@ function Editor({ id, userId, onBack }) {
   const [row, setRow] = useState(isNew ? EMPTY : null);
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [busy, setBusy] = useState(false);
+  const [loadingTallies, setLoadingTallies] = useState(false);
   const [msg, setMsg] = useState(null); // {kind,text}
   const [uploading, setUploading] = useState(false);
 
@@ -395,7 +398,7 @@ function Editor({ id, userId, onBack }) {
   }, [row?.body]);
 
   const previewHtml = useMemo(() => {
-    try { return marked.parse(row?.body || ''); } catch { return ''; }
+    try { return DOMPurify.sanitize(marked.parse(row?.body || '')); } catch { return ''; }
   }, [row?.body]);
 
   async function uploadFigure(file) {
@@ -409,7 +412,7 @@ function Editor({ id, userId, onBack }) {
     if (error) { setUploading(false); setMsg({ kind: 'err', text: `Upload failed: ${error.message}` }); return; }
     const { data } = supabase.storage.from(FIGURES_BUCKET).getPublicUrl(path);
     const snippet = `\n\n![${safe}](${data.publicUrl})\n`;
-    set('body', (row.body || '') + snippet);
+    setRow((r) => ({ ...r, body: (r.body || '') + snippet }));
     setUploading(false);
     setMsg({ kind: 'ok', text: 'Figure uploaded and added to the end of the text. Move it where you need it.' });
   }
@@ -450,7 +453,8 @@ function Editor({ id, userId, onBack }) {
       setMsg({ kind: 'err', text: dup ? 'That slug is already used by another commentary. Choose a different one.' : error.message });
       return;
     }
-    if (inserted?.id) { setRow((r) => ({ ...r, id: inserted.id })); setSlugTouched(true); }
+    if (inserted?.id) setSlugTouched(true);
+    setRow((r) => ({ ...r, id: inserted?.id ?? r.id, status: newStatus }));
     setMsg({
       kind: 'ok',
       text: newStatus === 'published'
@@ -548,7 +552,7 @@ function Editor({ id, userId, onBack }) {
               <label className="st-btn blue" style={{ margin: 0 }}>
                 {uploading ? 'Uploading…' : '＋ Upload figure'}
                 <input type="file" accept="image/*" style={{ display: 'none' }}
-                  onChange={(e) => uploadFigure(e.target.files?.[0])} disabled={uploading} />
+                  onChange={(e) => { uploadFigure(e.target.files?.[0]); e.target.value = ''; }} disabled={uploading} />
               </label>
               <span className="st-help">Adds the image to the end of the text; move it where you need it.</span>
             </div>
@@ -649,7 +653,7 @@ function RosterManager() {
     }
     setSavingGrp(null);
     const label = ROSTER_GROUPS.find((g) => g.grp === grp)?.label || grp;
-    setMsg({ kind: 'ok', text: `Saved the ${label} list. A rebuild has started; the home page updates in a minute or two.` });
+    setMsg({ kind: 'ok', text: `Saved the ${label} list. A rebuild has started; the Team page updates in a minute or two.` });
     load();
   }
 
@@ -659,7 +663,7 @@ function RosterManager() {
   return (
     <div>
       <div className="st-note info" style={{ marginTop: 0 }} data-tour="roster">
-        <b>These are the people shown on the home page.</b> There are two separate lists below, each
+        <b>These are the people shown on the Team page (/team).</b> There are two separate lists below, each
         with its own <b>Save</b> button.
         <ol style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem' }}>
           <li>Edit a person's details, or use <b>+ Add person</b> / <b>Remove</b>.</li>
@@ -704,7 +708,7 @@ function RosterManager() {
                     <label className="st-btn blue" style={{ margin: 0 }}>
                       {uploadingId === m.id ? 'Uploading…' : '＋ Upload photo'}
                       <input type="file" accept="image/*" style={{ display: 'none' }}
-                        onChange={(e) => uploadPhoto(m, e.target.files?.[0])} disabled={uploadingId === m.id} />
+                        onChange={(e) => { uploadPhoto(m, e.target.files?.[0]); e.target.value = ''; }} disabled={uploadingId === m.id} />
                     </label>
                     <div className="st-spacer" />
                     <button className="st-btn danger" onClick={() => removeMember(m.id)}>Remove</button>
@@ -733,6 +737,7 @@ function PollManager() {
   const [editing, setEditing] = useState(null); // poll row being edited, or null
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [loadingTallies, setLoadingTallies] = useState(false);
 
   function load() {
     supabase.from('polls').select('*').order('month', { ascending: false })
@@ -748,7 +753,46 @@ function PollManager() {
     setEditing((e) => ({ ...e, options: e.options.map((o, j) => (j === i ? { ...o, [k]: v } : o)) }));
   const addOption = () => setEditing((e) => ({ ...e, options: [...e.options, { ...EMPTY_OPTION }] }));
   const removeLastOption = () =>
-    setEditing((e) => (e.options.length > 2 ? { ...e, options: e.options.slice(0, -1) } : e));
+    setEditing((e) => {
+      if (e.options.length <= 2) return e;
+      const lastIdx = String(e.options.length - 1);
+      let results = e.results;
+      if (results && Object.prototype.hasOwnProperty.call(results, lastIdx)) {
+        results = { ...results };
+        delete results[lastIdx];
+        if (!Object.keys(results).length) results = null;
+      }
+      return { ...e, options: e.options.slice(0, -1), results };
+    });
+
+  async function loadLiveTallies() {
+    const month = editing?.month?.trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
+      setMsg({ kind: 'err', text: 'Enter a valid month (YYYY-MM) first.' });
+      return;
+    }
+    setLoadingTallies(true); setMsg(null);
+    try {
+      const res = await fetch('/api/results?month=' + encodeURIComponent(month));
+      if (!res.ok) throw new Error('Could not load live tallies.');
+      const { tallies } = await res.json();
+      const t = tallies || {};
+      const next = {};
+      editing.options.forEach((_, i) => { next[String(i)] = Number(t[String(i)] || 0); });
+      const total = Object.values(next).reduce((a, b) => a + b, 0);
+      setEditing((e) => ({ ...e, results: next }));
+      setMsg({
+        kind: 'ok',
+        text: total
+          ? `Loaded ${total} live ${total === 1 ? 'vote' : 'votes'} for ${month}. Click “Save poll” to freeze them.`
+          : `No live votes recorded for ${month} yet (filled zeros).`,
+      });
+    } catch {
+      setMsg({ kind: 'err', text: 'Could not reach /api/results to load live tallies.' });
+    } finally {
+      setLoadingTallies(false);
+    }
+  }
 
   function setResult(i, v) {
     setEditing((e) => {
@@ -761,7 +805,7 @@ function PollManager() {
 
   async function save() {
     const e = editing;
-    if (!/^\d{4}-\d{2}$/.test(e.month)) { setMsg({ kind: 'err', text: 'Month must look like 2026-11.' }); return; }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.month)) { setMsg({ kind: 'err', text: 'Month must look like 2026-11 (valid month 01–12).' }); return; }
     if (e.options.some((o) => !o.title.trim())) { setMsg({ kind: 'err', text: 'Every candidate study needs a title.' }); return; }
     setBusy(true); setMsg(null);
     const payload = {
@@ -829,6 +873,12 @@ function PollManager() {
           <div className="st-toolbar">
             <h2 style={{ margin: 0, fontSize: '1.05rem', color: BRAND_BLUE }}>Candidate studies</h2>
             <div className="st-spacer" />
+            {e.status === 'closed' && (
+              <button className="st-btn blue" onClick={loadLiveTallies} disabled={loadingTallies}
+                title="Fetch live vote counts from /api/results and prefill Final vote count">
+                {loadingTallies ? 'Loading tallies…' : '↓ Load live tallies'}
+              </button>
+            )}
             <button className="st-btn" onClick={removeLastOption} disabled={e.options.length <= 2}>Remove last</button>
             <button className="st-btn" onClick={addOption}>+ Add study</button>
           </div>
@@ -910,7 +960,7 @@ const TOUR_STEPS = [
   {
     tab: 'commentaries', target: '[data-tour="tabs"]',
     title: 'Three sections',
-    body: 'Everything lives under these three tabs: Commentaries (the article summaries), Board & Founders (the people shown on the home page), and Polls (the monthly vote).',
+    body: 'Everything lives under these three tabs: Commentaries (the article summaries), Board & Founders (the people shown on the Team page), and Polls (the monthly vote).',
   },
   {
     tab: 'commentaries', target: '[data-tour="new-commentary"]',
@@ -1107,7 +1157,7 @@ export default function StudioApp() {
         <div className="st-tabs" data-tour="tabs">
           {[
             { id: 'commentaries', label: 'Commentaries', tip: 'The article summaries. Create, edit, and publish commentaries here.' },
-            { id: 'rosters', label: 'Board & Founders', tip: 'The two lists of people shown on the home page. Each list saves on its own.' },
+            { id: 'rosters', label: 'Board & Founders', tip: 'The two lists of people shown on the Team page (/team). Each list saves on its own.' },
             { id: 'polls', label: 'Polls', tip: 'The monthly study vote. One ballot per month; set up the next month ahead of time.' },
           ].map((t) => (
             <button

@@ -52,8 +52,9 @@ function freeze(p: (typeof polls)[number]) {
                         </a>
                       )}
                     </span>
-                    <span class="bar" aria-hidden="true">
-                      <span class="bar-fill"></span><span class="bar-pct"></span>
+                    <span class="bar-row">
+                      <span class="bar" aria-hidden="true"><span class="bar-fill"></span></span>
+                      <span class="bar-pct"></span>
                     </span>
                   </label>
                 ))}
@@ -107,11 +108,13 @@ function freeze(p: (typeof polls)[number]) {
                         </span>
                       )}
                     </span>
-                    <span class="bar" aria-hidden="true">
-                      <span
-                        class="bar-fill"
-                        style={frozen ? `width:${frozen.rows[i].pct}%` : ''}
-                      ></span>
+                    <span class="bar-row">
+                      <span class="bar" aria-hidden="true">
+                        <span
+                          class="bar-fill"
+                          style={frozen ? `width:${frozen.rows[i].pct}%` : ''}
+                        ></span>
+                      </span>
                       <span class="bar-pct">{frozen ? `${frozen.rows[i].pct}% (${frozen.rows[i].n})` : ''}</span>
                     </span>
                   </li>
@@ -216,13 +219,14 @@ function freeze(p: (typeof polls)[number]) {
       font-weight: 700; color: var(--teal-dark); text-decoration: none; margin-top: 4px; }
     .opt-link .icon { width: .9em; height: .9em; }
     /* Result bar: hidden until results are in (open poll) / frozen (archive). */
-    .bar { display: none; position: relative; height: 10px; margin-top: 10px;
-      background: var(--sky); border-radius: 999px; overflow: hidden; }
+    .bar-row { display: none; align-items: center; gap: 10px; margin-top: 10px; }
+    .bar { flex: 1; position: relative; height: 10px; background: var(--sky);
+      border-radius: 999px; overflow: hidden; }
     .bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--teal);
       border-radius: 999px; transition: width .5s ease; }
-    .bar-pct { position: absolute; right: 8px; top: -20px; font-size: .78rem;
-      font-weight: 700; color: var(--teal-dark); }
-    .showing-results .bar, .results .bar { display: block; }
+    .bar-pct { font-size: .8rem; font-weight: 700; color: var(--teal-dark);
+      white-space: nowrap; min-width: 5.5em; text-align: right; }
+    .showing-results .bar-row, .results .bar-row { display: flex; }
     .showing-results .opt { cursor: default; }
     .vote-total { font-size: .85rem; color: var(--ink-soft); font-weight: 700; margin: 6px 0 0; }
     .vote-msg { font-size: .9rem; color: var(--teal-dark); margin: 8px 0 0; min-height: 1.2em; }

@@ -29,7 +29,11 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
 // Double-quote a YAML scalar as the seed files do (defensive escaping only fires
 // on future content with quotes/backslashes, so the current data stays identical).
 function q(v) {
-  return '"' + String(v ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  return '"' + String(v ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n') + '"';
 }
 
 // Reproduce the seed poll frontmatter exactly: quoted month/question, unquoted
