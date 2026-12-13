@@ -144,7 +144,8 @@ h1.section,h2.section{font-size:1.5rem;margin:52px 0 6px;display:flex;align-item
 /* ---------- Content layout (commentary detail) ---------- */
 .split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px;box-shadow:var(--shadow)}
-.box h3{font-size:1.2rem}
+.box h2,.box h3{font-size:1.2rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .btn{display:inline-flex;align-items:center;gap:.4em;background:var(--teal);color:#fff;
   text-decoration:none;font-weight:700;padding:.6rem 1.1rem;border-radius:999px;margin-top:10px}
 .btn:hover{background:var(--teal-dark)}

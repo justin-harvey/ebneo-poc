@@ -15,12 +15,12 @@ const initials = name.split(/\s+/).slice(0, 2).map((w: string) => w[0]).join('')
   {(x || linkedin) && (
     <p class="social">
       {x && (
-        <a class="x" href={`https://x.com/${x}`} rel="noopener" aria-label={`${name} on X`}>
+        <a class="x" href={`https://x.com/${x}`} rel="noopener" aria-label={`@${x}, ${name} on X`}>
           <Icon name="twitter" />@{x}
         </a>
       )}
       {linkedin && (
-        <a class="linkedin" href={`https://www.linkedin.com/in/${linkedin}`} rel="noopener" aria-label={`${name} on LinkedIn`}>
+        <a class="linkedin" href={`https://www.linkedin.com/in/${linkedin}`} rel="noopener" aria-label={`LinkedIn, ${name}`}>
           <Icon name="linkedin" />LinkedIn
         </a>
       )}
