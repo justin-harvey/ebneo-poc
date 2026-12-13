@@ -20,9 +20,8 @@
 --      authenticated cannot call it. Poll open/closed + option bounds stay
 --      validated in vote.mjs before the call.
 --
--- Safe to re-run. The app code falls back to the old path if these functions
--- are missing (PostgREST PGRST202), so deploy order does not matter, but apply
--- this to get the atomic behaviour.
+-- Safe to re-run. Applied to the live project 2026-12-13. The app code calls
+-- these RPCs directly, so this migration must exist before that code deploys.
 
 begin;
 

@@ -698,16 +698,7 @@ function RosterManager() {
     // Replace the whole group so order + removals always mirror what you see.
     // One transaction server-side (migration 0005): a dropped connection can no
     // longer leave the list half-saved or empty.
-    let { data: fresh, error } = await supabase.rpc('replace_roster_group', { p_grp: grp, p_rows: rows });
-    if (error && error.code === 'PGRST202') {
-      // 0005 not applied yet: fall back to the old two-step save.
-      const del = await supabase.from('roster_members').delete().eq('grp', grp);
-      error = del.error;
-      if (!error && rows.length) {
-        const ins = await supabase.from('roster_members').insert(rows).select('id,grp,name,role,aff,img,x,linkedin,sort_order');
-        error = ins.error; fresh = ins.data;
-      } else fresh = [];
-    }
+    const { data: fresh, error } = await supabase.rpc('replace_roster_group', { p_grp: grp, p_rows: rows });
     setSavingGrp(null);
     if (error) { setMsg({ kind: 'err', text: error.message }); return; }
     const label = ROSTER_GROUPS.find((g) => g.grp === grp)?.label || grp;

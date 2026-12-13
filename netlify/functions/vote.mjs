@@ -76,21 +76,10 @@ export default async (req) => {
 
   // Atomic increment in one SQL statement (migration 0005), so concurrent votes
   // can't overwrite each other.
-  let { data: tallies, error: writeErr } = await supabase.rpc('cast_vote', {
+  const { data: tallies, error: writeErr } = await supabase.rpc('cast_vote', {
     p_month: month,
     p_option: option,
   });
-  if (writeErr && writeErr.code === 'PGRST202') {
-    // 0005 not applied yet: legacy read-modify-write (racy under concurrency).
-    const cur = await readTallies();
-    if (cur.error) return json({ error: 'read_failed' }, { status: 500 });
-    tallies = cur.tallies;
-    const key = String(option);
-    tallies[key] = (tallies[key] || 0) + 1;
-    ({ error: writeErr } = await supabase
-      .from('poll_tallies')
-      .upsert({ month, tallies }, { onConflict: 'month' }));
-  }
   if (writeErr) return json({ error: 'write_failed' }, { status: 500 });
 
   // 180-day cookie, SameSite=Lax, Secure (Netlify serves HTTPS).
