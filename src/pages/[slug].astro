@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
+import { commentaryMeta } from '../lib/commentaryMeta.mjs';
 
 export async function getStaticPaths() {
   const items = (await getCollection('commentaries')).filter((c) => c.data.status !== 'draft');
@@ -22,8 +23,16 @@ const meta = [
   year && `year:${year}`,
   date && `date:${date}`,
 ].filter(Boolean).join(', ');
+const siteUrl = (Astro.site?.href ?? 'https://ebneo.org/').replace(/\/$/, '');
+const seo = commentaryMeta({ entry, siteUrl });
 ---
-<Base title={d.title.replace(/^EBNEO\s+Commentary:?\s*/i, '')}>
+<Base title={d.title.replace(/^EBNEO\s+Commentary:?\s*/i, '')} description={seo.description} ogType="article">
+  <Fragment slot="head">
+    {seo.tags.map((t) => (t.attr === 'property'
+      ? <meta property={t.name} content={t.content} />
+      : <meta name={t.name} content={t.content} />))}
+    <script type="application/ld+json" set:html={JSON.stringify(seo.jsonLd)} is:inline />
+  </Fragment>
   <section class="panel">
     <p class="breadcrumb"><a href="/reviews/">← All reviews</a></p>
     <article class="article" data-pagefind-body

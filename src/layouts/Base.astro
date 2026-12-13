@@ -2,12 +2,15 @@
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-const { title, description } = Astro.props;
+const { title, description, ogType = 'website' } = Astro.props;
 const fullTitle = title ? `${title} · EBNEO` : 'EBNEO · Evidence-Based Neonatology';
 const desc = description ??
   'The International Society for Evidence-Based Neonatology (EBNEO): appraising the best available evidence to improve care for newborn infants.';
 const ogImage = new URL('/img/ebneo-logo.png', Astro.site).href;
 const siteUrl = (Astro.site?.href ?? 'https://ebneo.org/').replace(/\/$/, '');
+// Canonical always points at the production domain, so preview/netlify.app copies don't compete.
+const canonical = new URL(Astro.url.pathname, `${siteUrl}/`).href;
+const is404 = /^\/404\/?$/.test(Astro.url.pathname);
 
 // Analytics: GoatCounter (cookieless, no consent banner needed). Set PUBLIC_GOATCOUNTER_CODE in
 // Netlify once the site is registered at goatcounter.com. Accepts a bare code ("ebneo") or a full
@@ -18,8 +21,8 @@ const gcEndpoint = gcRaw
   : null;
 
 // Site-wide structured data: who EBNEO is (MedicalOrganization) + the site + its search action.
-// Facts are already public on the site; no new data is introduced. Per-commentary ScholarlyArticle
-// is a separate, future enhancement (roadmap M9).
+// Facts are already public on the site; no new data is introduced. Per-commentary ScholarlyArticle +
+// citation_* tags come from src/lib/commentaryMeta.mjs via the `head` slot on [slug].astro.
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -68,7 +71,10 @@ const jsonLd = {
   <link rel="icon" type="image/png" href="/favicon.png" sizes="any" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="theme-color" content="#0070c0" />
-  <meta property="og:type" content="website" />
+  {!is404 && <link rel="canonical" href={canonical} />}
+  <meta property="og:type" content={ogType} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:site_name" content="EBNEO" />
   <meta property="og:title" content={fullTitle} />
   <meta property="og:description" content={desc} />
   <meta property="og:image" content={ogImage} />
@@ -76,6 +82,7 @@ const jsonLd = {
   <meta name="twitter:image" content={ogImage} />
   <link rel="alternate" type="application/rss+xml" title="EBNEO commentaries" href="/rss.xml" />
   <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} is:inline />
+  <slot name="head" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to main content</a>
