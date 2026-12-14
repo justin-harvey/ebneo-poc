@@ -11,9 +11,14 @@ on:
     - cron: "0 12 */3 * *"   # every 3 days at 12:00 UTC — two misses of slack before the 7-day pause
   workflow_dispatch: {}       # allow a manual run from the Actions tab
 
+# Least privilege: this job only curls Supabase, it never touches the repo,
+# so the GITHUB_TOKEN gets no permissions at all.
+permissions: {}
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Touch the database
         env:
