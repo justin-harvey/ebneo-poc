@@ -14,6 +14,7 @@ import DOMPurify from 'dompurify';
 import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.js';
 import { BRAND_BLUE, BRAND_GREEN, confirmLeave, dirtyViews, Field, Info, snap, useUnsavedGuard } from './ui.jsx';
 import VoteManager from './VoteManager.jsx';
+import PeopleManager from './PeopleManager.jsx';
 
 const SECTIONS = [
   'Citation', 'Reviewed By', 'Investigation', 'Question', 'Methods',
@@ -107,6 +108,7 @@ a.st-link{color:${BRAND_BLUE}}
 .st-member-move{display:flex;flex-direction:column;gap:.3rem;align-items:center}
 .st-pos{font-size:.75rem;font-weight:700;color:#8795a2}
 .st-member-fields{flex:1}
+.st-savebar{position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .st-info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:.3rem;border-radius:50%;background:#c3d2de;color:#2b4a63;font-size:.7rem;font-weight:700;cursor:help;position:relative;vertical-align:middle;line-height:1}
 .st-info:hover,.st-info:focus{background:${BRAND_BLUE};color:#fff;outline:none}
 .st-info .st-tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:230px;background:#0b2239;color:#fff;font-size:.74rem;font-weight:400;line-height:1.35;text-transform:none;letter-spacing:normal;padding:.5rem .6rem;border-radius:7px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:left}
@@ -585,166 +587,6 @@ function Editor({ id, userId, onBack, onLeave }) {
   );
 }
 
-// ---------------------------------------------------------------- shared field
-// ---------------------------------------------------------------- rosters
-const ROSTER_GROUPS = [
-  { grp: 'board', label: 'Executive Board' },
-  { grp: 'founders', label: 'Founders & Past Chairs' },
-];
-
-function RosterManager() {
-  const [members, setMembers] = useState(null);
-  const [err, setErr] = useState('');
-  const [msg, setMsg] = useState(null);
-  const [savingGrp, setSavingGrp] = useState(null);
-  const [uploadingId, setUploadingId] = useState(null);
-  const [saved, setSaved] = useState(null); // { board: snap, founders: snap }
-
-  const groupSnap = (ms, grp) => snap((ms || []).filter((m) => m.grp === grp)
-    .sort((a, b) => a.sort_order - b.sort_order)
-    .map(({ name, role, aff, img, x, linkedin }) => ({ name, role, aff, img, x, linkedin })));
-  const dirtyGroups = members && saved
-    ? ROSTER_GROUPS.filter(({ grp }) => groupSnap(members, grp) !== saved[grp]).map((g) => g.grp)
-    : [];
-  useUnsavedGuard('roster', dirtyGroups.length > 0);
-
-  function load() {
-    supabase.from('roster_members')
-      .select('id,grp,name,role,aff,img,x,linkedin,sort_order')
-      .order('grp', { ascending: true }).order('sort_order', { ascending: true })
-      .then(({ data, error }) => {
-        if (error) { setErr(error.message); return; }
-        const ms = data || [];
-        setMembers(ms);
-        setSaved(Object.fromEntries(ROSTER_GROUPS.map(({ grp }) => [grp, groupSnap(ms, grp)])));
-      });
-  }
-  useEffect(load, []);
-
-  const sorted = (grp) =>
-    (members || []).filter((m) => m.grp === grp).sort((a, b) => a.sort_order - b.sort_order);
-
-  const update = (id, k, v) => setMembers((ms) => ms.map((m) => (m.id === id ? { ...m, [k]: v } : m)));
-
-  function addMember(grp) {
-    const id = `new-${Date.now()}-${Math.random()}`;
-    setMembers((ms) => [...ms, { id, grp, name: '', role: '', aff: '', img: '', x: '', linkedin: '', sort_order: sorted(grp).length }]);
-  }
-  const removeMember = (id) => setMembers((ms) => ms.filter((m) => m.id !== id));
-
-  function move(grp, idx, dir) {
-    const list = sorted(grp);
-    const j = idx + dir;
-    if (j < 0 || j >= list.length) return;
-    const a = list[idx], b = list[j];
-    setMembers((ms) => ms.map((m) =>
-      m.id === a.id ? { ...m, sort_order: j } : m.id === b.id ? { ...m, sort_order: idx } : m));
-  }
-
-  async function uploadPhoto(member, file) {
-    if (!file) return;
-    const problem = imageProblem(file);
-    if (problem) { setMsg({ kind: 'err', text: problem }); return; }
-    setUploadingId(member.id); setMsg(null);
-    const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
-    const path = `roster/${Date.now()}-${safe}`;
-    const { error } = await supabase.storage.from(FIGURES_BUCKET).upload(path, file, { cacheControl: '3600', upsert: false });
-    if (error) { setUploadingId(null); setMsg({ kind: 'err', text: `Upload failed: ${error.message}` }); return; }
-    const { data } = supabase.storage.from(FIGURES_BUCKET).getPublicUrl(path);
-    update(member.id, 'img', data.publicUrl);
-    setUploadingId(null);
-  }
-
-  async function saveGroup(grp) {
-    const list = sorted(grp);
-    if (list.some((m) => !m.name.trim())) { setMsg({ kind: 'err', text: 'Every person needs a name.' }); return; }
-    setSavingGrp(grp); setMsg(null);
-    const rows = list.map((m, i) => ({
-      grp, name: m.name.trim(), role: m.role || '', aff: m.aff || '',
-      img: m.img || '', x: m.x || '', linkedin: m.linkedin || '', sort_order: i,
-    }));
-    // Replace the whole group so order + removals always mirror what you see.
-    // One transaction server-side (migration 0005): a dropped connection can no
-    // longer leave the list half-saved or empty.
-    const { data: fresh, error } = await supabase.rpc('replace_roster_group', { p_grp: grp, p_rows: rows });
-    setSavingGrp(null);
-    if (error) { setMsg({ kind: 'err', text: error.message }); return; }
-    const label = ROSTER_GROUPS.find((g) => g.grp === grp)?.label || grp;
-    setMsg({ kind: 'ok', text: `Saved the ${label} list. A rebuild has started; the Team page updates in a minute or two.` });
-    // Refresh only this list, so unsaved edits in the other list are kept.
-    const savedRows = fresh || [];
-    setMembers((ms) => [...(ms || []).filter((m) => m.grp !== grp), ...savedRows]);
-    setSaved((sv) => ({ ...sv, [grp]: groupSnap(savedRows, grp) }));
-  }
-
-  if (err) return <div className="st-note err">{err}</div>;
-  if (!members) return <div className="st-card">Loading…</div>;
-
-  return (
-    <div>
-      <div className="st-note info" style={{ marginTop: 0 }} data-tour="roster">
-        <b>These are the people shown on the Team page (/team).</b> There are two separate lists below, each
-        with its own <b>Save</b> button.
-        <ol style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem' }}>
-          <li>Edit a person's details, or use <b>+ Add person</b> / <b>Remove</b>.</li>
-          <li>Reorder with the <b>↑ / ↓</b> buttons on the left of each person (the <b>#</b> shows their position).</li>
-          <li>Click that list's <b>Save</b> button. Each list saves on its own, so save whichever one you changed.</li>
-        </ol>
-      </div>
-      {msg && <div className={`st-note ${msg.kind}`}>{msg.text}</div>}
-      {ROSTER_GROUPS.map(({ grp, label }) => {
-        const list = sorted(grp);
-        return (
-          <div key={grp} className="st-card">
-            <div className="st-toolbar" style={{ marginBottom: '.6rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', color: BRAND_BLUE }}>{label}</h2>
-              <span className="st-help">{list.length} people</span>
-              {dirtyGroups.includes(grp) && <span className="st-help" style={{ color: '#b45309', fontWeight: 600 }}>Unsaved changes</span>}
-              <div className="st-spacer" />
-              <button className="st-btn" onClick={() => addMember(grp)}>+ Add person</button>
-              <button className="st-btn primary" onClick={() => saveGroup(grp)} disabled={savingGrp === grp}
-                title={`Save only the ${label} list`}>
-                {savingGrp === grp ? 'Saving…' : `Save ${label}`}
-              </button>
-            </div>
-            {list.map((m, idx) => (
-              <div key={m.id} className="st-member">
-                <div className="st-member-move">
-                  <button className="st-btn" onClick={() => move(grp, idx, -1)} disabled={idx === 0} title="Move up">↑</button>
-                  <span className="st-pos" title="Position in this list">#{idx + 1}</span>
-                  <button className="st-btn" onClick={() => move(grp, idx, 1)} disabled={idx === list.length - 1} title="Move down">↓</button>
-                </div>
-                <div className="st-member-fields">
-                  <div className="st-row">
-                    <Field label="Name" value={m.name} onChange={(v) => update(m.id, 'name', v)} />
-                    <Field label="Role" value={m.role} onChange={(v) => update(m.id, 'role', v)} placeholder="e.g. Board Member" />
-                  </div>
-                  <Field label="Affiliation" value={m.aff} onChange={(v) => update(m.id, 'aff', v)} placeholder="Institution, Country" />
-                  <div className="st-row">
-                    <Field label="X / Twitter handle" value={m.x} onChange={(v) => update(m.id, 'x', v)} placeholder="(optional)" />
-                    <Field label="LinkedIn slug" value={m.linkedin} onChange={(v) => update(m.id, 'linkedin', v)} placeholder="(optional)" />
-                  </div>
-                  <Field label="Photo path or URL" value={m.img} onChange={(v) => update(m.id, 'img', v)} placeholder="/img/name.jpg (optional)" />
-                  <div className="st-toolbar" style={{ marginTop: '.4rem' }}>
-                    <label className="st-btn blue" style={{ margin: 0 }}>
-                      {uploadingId === m.id ? 'Uploading…' : '＋ Upload photo'}
-                      <input type="file" accept={IMAGE_TYPES} style={{ display: 'none' }}
-                        onChange={(e) => { uploadPhoto(m, e.target.files?.[0]); e.target.value = ''; }} disabled={uploadingId === m.id} />
-                    </label>
-                    <div className="st-spacer" />
-                    <button className="st-btn danger" onClick={() => removeMember(m.id)}>Remove</button>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {list.length === 0 && <div className="st-help">No one in this list yet.</div>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- guided tour
 // ---------------------------------------------------------------- comments
 const COMMENT_VIEWS = [
@@ -847,7 +689,7 @@ const TOUR_STEPS = [
   {
     tab: 'commentaries', target: '[data-tour="tabs"]',
     title: 'Four sections',
-    body: 'Everything lives under these four tabs: Commentaries (the article summaries), Board & Founders (the people shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
+    body: 'Everything lives under these four tabs: Commentaries (the article summaries), People (who is shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
   },
   {
     tab: 'commentaries', target: '[data-tour="new-commentary"]',
@@ -860,14 +702,14 @@ const TOUR_STEPS = [
     body: 'When a commentary is ready, open it and click “Publish”. The live site rebuilds automatically and your page appears in a minute or two — you don’t touch any code. If you ever want to force a refresh, “↻ Deploy site now” does it.',
   },
   {
-    tab: 'rosters', target: '[data-tour="roster"]',
-    title: 'Two separate people lists',
-    body: 'Board & Founders holds two independent lists — Executive Board and Founders & Past Chairs. Each list has its OWN Save button. Saving one list does not touch the other, so after you edit a list, save that same list.',
+    tab: 'people', target: '[data-tour="people"]',
+    title: 'People, in groups',
+    body: 'People are shown on the Team page in groups, such as the Executive Board. You can rename a group, add a new one, and type any role or title for each person.',
   },
   {
-    tab: 'rosters', target: '[data-tour="roster"]',
-    title: 'Reordering people',
-    body: 'Use the ↑ / ↓ buttons to the left of each person to change the order; the # shows their position in the list. When you’re happy, click that list’s Save button to make it stick.',
+    tab: 'people', target: '[data-tour="people-save"]',
+    title: 'Arrange, then save once',
+    body: 'Use the ↑ / ↓ buttons to change the order of people or groups, and the “Group” menu to move someone to another group. One Save button covers the whole page.',
   },
   {
     tab: 'polls', target: '[data-tour="new-poll"]',
@@ -970,7 +812,7 @@ function Tour({ steps, step, onNext, onPrev, onClose, goTo }) {
 export default function StudioApp() {
   const [session, setSession] = useState(undefined); // undefined=loading
   const [editor, setEditor] = useState(undefined);   // undefined=unknown, null=not-editor, {role}
-  const [tab, setTab] = useState('commentaries');    // commentaries | rosters | polls | comments
+  const [tab, setTab] = useState('commentaries');    // commentaries | people | polls | comments
   const [waiting, setWaiting] = useState(0);         // comments awaiting approval
   const [view, setView] = useState({ name: 'list' });
   const [tour, setTour] = useState(null);            // null=closed, else { steps, i }
@@ -1059,7 +901,7 @@ export default function StudioApp() {
         <div className="st-tabs" data-tour="tabs">
           {[
             { id: 'commentaries', label: 'Commentaries', tip: 'The article summaries. Create, edit, and publish commentaries here.' },
-            { id: 'rosters', label: 'Board & Founders', tip: 'The two lists of people shown on the Team page (/team). Each list saves on its own.' },
+            { id: 'people', label: 'People', tip: 'The people shown on the Team page (/team), in groups you can name and reorder.' },
             { id: 'polls', label: 'Votes', tip: 'The monthly study vote. Prepare next month’s ballot here and it opens by itself.' },
             { id: 'comments', label: waiting ? `Comments (${waiting})` : 'Comments', tip: 'Comments from readers. Nothing appears on the site until you approve it.' },
           ].map((t) => (
@@ -1093,7 +935,7 @@ export default function StudioApp() {
           <Editor id={view.id} userId={session.user.id} onBack={() => setView({ name: 'list' })}
             onLeave={() => { if (confirmLeave()) setView({ name: 'list' }); }} />
         )}
-        {tab === 'rosters' && <RosterManager />}
+        {tab === 'people' && <PeopleManager />}
         {tab === 'polls' && <VoteManager />}
         {tab === 'comments' && <CommentManager onChange={countWaiting} />}
       </main>

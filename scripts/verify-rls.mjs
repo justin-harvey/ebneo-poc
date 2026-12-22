@@ -137,6 +137,15 @@ async function main() {
   await readOnly(ed, 'editor', 'poll_tallies', false); // runtime state: service role only
   await writeBlocked(ed, 'editor', 'poll_tallies', { month: testMonth, tallies: { 0: 999 } });
 
+  console.log('--- 4b. site_content (0009) ---');
+  for (const [client, who] of [[anon, 'anon'], [out, 'outsider']]) {
+    await readOnly(client, who, 'site_content', false);
+  }
+  await readOnly(ed, 'editor', 'site_content', true);
+  for (const [client, who] of [[anon, 'anon'], [out, 'outsider'], [ed, 'editor']]) {
+    await writeBlocked(client, who, 'site_content', { key: `rls-${stamp}`, content: {} });
+  }
+
   console.log('--- 5. RPCs (0005) ---');
   const missing = (e) => e && e.code === 'PGRST202';
   for (const [client, who] of [[anon, 'anon'], [out, 'outsider'], [ed, 'editor']]) {

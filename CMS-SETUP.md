@@ -69,17 +69,18 @@ rebuild covers everything saved up to that point.
 
 ---
 
-## The Board & Founders lists
+## The people on the Team page
 
-The home-page people lists are edited under the **Board & Founders** tab.
+Edited under the **People** tab. People are shown in groups, such as the Executive Board.
 
-1. Pick **Executive Board** or **Founders & Past Chairs**.
-2. Edit a person's name, role, affiliation, X handle, LinkedIn, and photo. Use
-   **Upload photo** to add a new headshot, or paste an image path.
-3. Use the **↑ / ↓** arrows to reorder people, **+ Add person** to add one, and
-   **Remove** to drop one.
-4. Click **Save list** for that group. A rebuild starts and the home page updates
-   in a minute or two. (Save each list separately.)
+1. Change a person's name, role or title, affiliation, X handle or LinkedIn. You can type any role or title.
+2. Use the **↑ / ↓** buttons to reorder people, **+ Add person** to add one, and **Remove** to drop one.
+3. To move someone to another group, choose it in their **Group** menu.
+4. Use **+ Add group** for a new group, and type over a group's name to rename it. A group with nobody in it stays hidden
+   on the website.
+5. Click **Save** at the top. It saves the whole page, and the website updates in a minute or two.
+
+If someone else saved while you were editing, Studio tells you instead of overwriting their work.
 
 ## The monthly vote
 

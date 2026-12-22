@@ -24,7 +24,7 @@ its own lightweight CMS built on Supabase:
   read only at *build time*: a prebuild step *materializes* published rows into the site's content
   files, so visitors are served plain CDN HTML and the live site never depends on a database at
   request time.
-- **One admin for everything.** Commentaries (with figure uploads), the home-page Board & Founders
+- **One admin for everything.** Commentaries (with figure uploads), the Team page people
   lists, and the monthly polls are all edited in the same React app.
 - **Publish means publish.** Saving a published change fires a Netlify build hook that rebuilds and
   redeploys the static site automatically.

@@ -1,0 +1,154 @@
+{
+  "groups": [
+    {
+      "name": "Executive Board",
+      "members": [
+        {
+          "name": "Ravi Patel",
+          "role": "Board Chair",
+          "aff": "Emory University, USA",
+          "x": "ravimpatelmd",
+          "linkedin": ""
+        },
+        {
+          "name": "Karin Bäck",
+          "role": "Treasurer",
+          "aff": "Stockholm Southern Hospital, Sweden",
+          "x": "",
+          "linkedin": "karin-b%C3%A4ck-9bb15b25"
+        },
+        {
+          "name": "Nicolas Bamat",
+          "role": "Operations Lead",
+          "aff": "University of Pennsylvania, USA",
+          "x": "nbamat",
+          "linkedin": ""
+        },
+        {
+          "name": "Meg Kirkley",
+          "role": "Secretary",
+          "aff": "University of Colorado, USA",
+          "x": "MegKirkleyMD",
+          "linkedin": ""
+        },
+        {
+          "name": "Clyde Wright",
+          "role": "Reviews Co-Lead",
+          "aff": "University of Colorado, USA",
+          "x": "",
+          "linkedin": ""
+        },
+        {
+          "name": "Amy Keir",
+          "role": "Reviews Co-Lead",
+          "aff": "University of Adelaide, Australia",
+          "x": "AmyKKeir",
+          "linkedin": ""
+        },
+        {
+          "name": "Brian King",
+          "role": "Social Media Lead",
+          "aff": "Children's Hospital of Pittsburgh, USA",
+          "x": "BrianKingNeo",
+          "linkedin": ""
+        },
+        {
+          "name": "Omar Elkhateeb",
+          "role": "Board Member",
+          "aff": "King Fahad Medical City, Saudi Arabia",
+          "x": "oelkhateeb",
+          "linkedin": ""
+        },
+        {
+          "name": "Souvik Mitra",
+          "role": "Board Member",
+          "aff": "Dalhousie University, Canada",
+          "x": "souvik_neo",
+          "linkedin": ""
+        },
+        {
+          "name": "Alexandra Scrivens",
+          "role": "Board Member",
+          "aff": "Oxford University, England",
+          "x": "dralexscrivens",
+          "linkedin": ""
+        },
+        {
+          "name": "Abdul Razak",
+          "role": "Board Member",
+          "aff": "King Abdullah bin Abdulaziz University Hospital, Saudi Arabia",
+          "x": "DrAbdulRazak_MD",
+          "linkedin": ""
+        },
+        {
+          "name": "Samia Aleem",
+          "role": "Board Member",
+          "aff": "Duke University, USA",
+          "x": "SamiaAleemMD",
+          "linkedin": ""
+        },
+        {
+          "name": "Atul Malhotra",
+          "role": "Board Member",
+          "aff": "Monash University, Australia",
+          "x": "Atul_Monash",
+          "linkedin": ""
+        },
+        {
+          "name": "Dustin Flannery",
+          "role": "Board Member",
+          "aff": "University of Pennsylvania, USA",
+          "x": "dus10flan",
+          "linkedin": ""
+        },
+        {
+          "name": "Fumihiko Namba",
+          "role": "Board Member",
+          "aff": "Saitama Medical University, Japan",
+          "x": "nambaf1107",
+          "linkedin": ""
+        },
+        {
+          "name": "Rasheda Vereen",
+          "role": "Board Member",
+          "aff": "Brooke Army Medical Center, USA",
+          "x": "Dr_Rasheda",
+          "linkedin": ""
+        },
+        {
+          "name": "Stefan Johansson",
+          "role": "Board Member",
+          "aff": "Karolinska Institutet, Sweden",
+          "x": "",
+          "linkedin": ""
+        }
+      ]
+    },
+    {
+      "name": "Founders & Past Board Chairs",
+      "members": [
+        {
+          "name": "Haresh Kirpalani",
+          "role": "Founder / Past Chair",
+          "aff": "University of Pennsylvania, USA",
+          "x": "",
+          "linkedin": ""
+        },
+        {
+          "name": "Mikael Norman",
+          "role": "Founder / Past Chair",
+          "aff": "Karolinska Institutet, Sweden",
+          "x": "",
+          "linkedin": ""
+        },
+        {
+          "name": "Elaine Boyle",
+          "role": "Founder / Past Chair",
+          "aff": "University of Leicester, England",
+          "x": "",
+          "linkedin": ""
+        }
+      ]
+    }
+  ]
+}

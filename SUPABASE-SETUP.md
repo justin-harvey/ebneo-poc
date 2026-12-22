@@ -249,6 +249,11 @@ the tables exist. (Nothing deploys until pushed, so this is controllable.)
 Old Netlify Blobs store `ebneo-polls` is retired; `@netlify/blobs` dropped from `package.json`.
 The live `2026-11` test votes in Blobs are not migrated (they get wiped at launch anyway).
 
+**Replaced for people by migration `0009` (2026-12-22):** the Team page now comes from `site_content`, key `people`
+(groups that editors name and order, no photos), written to `src/data/people.json` by `materialize-people.mjs`. The migration
+copies the lists from `roster_members`, which stays as a backup that nothing reads. `etl-import-rosters.mjs`,
+`board.json` and `founders.json` are gone. Apply `0009` before deploying the code, or the build stops.
+
 ## 11. What's next
 
 - **S7 (in progress):**

@@ -2,10 +2,9 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import PersonCard from '../components/PersonCard.astro';
-import board from '../data/board.json';
-import founders from '../data/founders.json';
-// Dedicated people page: the Executive Board + Founders rosters, moved off the landing page
-// (wish-list M20) so the home page leads with the mission and content, not a long roster.
+import people from '../data/people.json';
+// Groups, their order and their people are edited in Studio (People tab). Empty groups stay hidden.
+const groups = people.groups.filter((g) => g.members.length > 0);
 ---
 <Base title="Our Team"
       description="The Executive Board, editors, and founders of the International Society for Evidence-Based Neonatology (EBNEO).">
@@ -22,14 +21,11 @@ import founders from '../data/founders.json';
         evidence mission across more than ten countries.</p>
     </div>
 
-    <h2 id="board" class="section"><Icon name="users" />Executive Board</h2>
-    <div class="grid board">
-      {board.members.map((p) => <PersonCard {...p} />)}
-    </div>
-
-    <h2 class="section"><Icon name="award" />Founders &amp; Past Board Chairs</h2>
-    <div class="grid board">
-      {founders.members.map((p) => <PersonCard {...p} />)}
-    </div>
+    {groups.map((g) => (
+      <h2 class="section"><Icon name="users" />{g.name}</h2>
+      <div class="grid board">
+        {g.members.map((p) => <PersonCard {...p} />)}
+      </div>
+    ))}
   </section>
 </Base>
