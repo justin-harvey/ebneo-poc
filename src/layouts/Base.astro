@@ -92,10 +92,7 @@ const jsonLd = {
   </main>
   <SiteFooter />
   {gcEndpoint && (
-    <Fragment>
-      <script is:inline>window.goatcounter = { allow_local: false };</script>
-      <script is:inline async src="//gc.zgo.at/count.js" data-goatcounter={gcEndpoint}></script>
-    </Fragment>
+    <script is:inline async src="https://gc.zgo.at/count.js" data-goatcounter={gcEndpoint}></script>
   )}
 </body>
 </html>

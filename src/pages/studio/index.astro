@@ -1,8 +1,8 @@
 ---
 // EBNEO CMS admin shell (plan S4).
 // Renders a minimal, noindex HTML page and boots the React SPA entirely in the
-// browser (client:only) so no DB call or secret happens at build/SSR time.
-import StudioApp from '../../components/studio/StudioApp.jsx';
+// browser so no DB call or secret happens at build time. It mounts from a bundled
+// script rather than client:only, whose inline loader the security policy blocks.
 ---
 
 <!doctype html>
@@ -15,6 +15,18 @@ import StudioApp from '../../components/studio/StudioApp.jsx';
     <link rel="icon" href="/img/ebneo-mark.png" />
   </head>
   <body>
-    <StudioApp client:only="react" />
+    <div id="studio"></div>
+    {/* `npm run dev` only: React's hot-reload setup, which client:only would have added. */}
+    {import.meta.env.DEV && (
+      <script is:inline type="module">
+        import RefreshRuntime from '/@react-refresh';
+        RefreshRuntime.injectIntoGlobalHook(window);
+        window.$RefreshReg$ = () => {};
+        window.$RefreshSig$ = () => (type) => type;
+      </script>
+    )}
+    <script>
+      import '../../components/studio/main.jsx';
+    </script>
   </body>
 </html>

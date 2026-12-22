@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "materialize": "node scripts/materialize-commentaries.mjs && node scripts/materialize-rosters.mjs && node scripts/materialize-polls.mjs",
     "build": "astro build --force && pagefind --site dist",
-    "test": "node --test scripts/test-safe-output.mjs",
+    "test": "node --test scripts/test-safe-output.mjs scripts/test-poll-api.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

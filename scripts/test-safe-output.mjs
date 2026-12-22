@@ -135,6 +135,16 @@ test('listing, home and vote pages carry no active content', () => {
   assert.ok(page('vote').includes('href="https://pubmed.ncbi.nlm.nih.gov/2/"'));
 });
 
+test('no page has inline scripts, which the security policy would block', () => {
+  const dist = join(dir, 'dist');
+  for (const f of readdirSync(dist, { recursive: true }).filter((n) => n.endsWith('.html'))) {
+    for (const { tag, attrs } of elements(readFileSync(join(dist, f), 'utf8'))) {
+      if (tag === 'script' && attrs.type !== 'application/ld+json') assert.ok(attrs.src, `inline script in ${f}`);
+      for (const k of Object.keys(attrs)) assert.ok(!/^on/i.test(k), `${k} handler in ${f}`);
+    }
+  }
+});
+
 test('a row cannot add frontmatter fields', () => {
   const row = { ...commentary, title: 'x"\nstatus: draft\n---\n# body', investigation: 'a\\' };
   const { data } = matter(serializeCommentary(row));

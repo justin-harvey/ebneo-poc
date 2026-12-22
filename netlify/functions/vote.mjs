@@ -9,13 +9,19 @@
 // /vote page front-end is untouched.
 import { createClient } from '@supabase/supabase-js';
 
-const MONTH_RE = /^\d{4}-\d{2}$/;
+const MONTH_RE = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const MAX_OPTIONS = 10; // guardrail; real ballots are 2–4 options
+const MAX_BODY = 1024; // characters; a real vote is about 30
 
 const json = (body, init = {}) =>
   new Response(JSON.stringify(body), {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init.headers || {}) },
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      ...(init.headers || {}),
+    },
   });
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
@@ -28,15 +34,22 @@ export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, { status: 405 });
   if (!supabase) return json({ error: 'not_configured' }, { status: 500 });
 
+  // Requiring JSON makes browsers block other websites from casting a visitor's vote:
+  // a cross-site JSON request needs a CORS preflight, which this endpoint never grants.
+  const type = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'bad_content_type' }, { status: 415 });
+
   let payload;
   try {
-    payload = await req.json();
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return json({ error: 'too_large' }, { status: 413 });
+    payload = JSON.parse(raw);
   } catch {
     return json({ error: 'bad_json' }, { status: 400 });
   }
 
   const month = String(payload?.month ?? '');
-  const option = Number(payload?.option);
+  const option = payload?.option;
   if (!MONTH_RE.test(month)) return json({ error: 'bad_month' }, { status: 400 });
   if (!Number.isInteger(option) || option < 0 || option >= MAX_OPTIONS)
     return json({ error: 'bad_option' }, { status: 400 });
@@ -87,4 +100,9 @@ export default async (req) => {
   return json({ ok: true, tallies }, { headers: { 'set-cookie': setCookie } });
 };
 
-export const config = { path: '/api/vote' };
+// Per IP address. High enough for a department or conference room sharing one address;
+// it slows a script down but does not make the poll fraud-proof. Over the limit = 429.
+export const config = {
+  path: '/api/vote',
+  rateLimit: { windowLimit: 30, windowSize: 180, aggregateBy: ['ip', 'domain'] },
+};
