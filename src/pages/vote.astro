@@ -2,14 +2,21 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
-import { webUrl } from '../lib/safeOutput.mjs';
+import { studyUrl } from '../lib/safeOutput.mjs';
+
+// Example polls from the site build, with made-up results. Remove a month once its real ballot is in the CMS.
+const EXAMPLE_MONTHS = ['2026-10'];
 
 // Newest-first. The open ballot is the newest poll flagged `open`; everything else archives.
 const polls = (await getCollection('polls')).sort((a, b) =>
   b.data.month.localeCompare(a.data.month),
 );
 const openPoll = polls.find((p) => p.data.status === 'open') ?? null;
-const archive = polls.filter((p) => p !== openPoll);
+const archive = polls.filter((p) => p !== openPoll && !EXAMPLE_MONTHS.includes(p.data.month));
+
+const monthName = (m: string) =>
+  new Date(`${m}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const closes = openPoll?.data.closes_on;
 
 // Shape a closed poll's frozen tallies (frontmatter `results`) into static bars.
 function freeze(p: (typeof polls)[number]) {
@@ -30,11 +37,11 @@ function freeze(p: (typeof polls)[number]) {
 
     <div class="split">
       <div class="box">
-        <h2>Article of the Month</h2>
+        <h2>Article of the Month{openPoll && `, ${monthName(openPoll.data.month)}`}</h2>
         {openPoll ? (
           <>
             <p class="poll-q">{openPoll.data.question}</p>
-            <form id="ballot" class="ballot" data-month={openPoll.data.month}>
+            <form id="ballot" class="ballot" data-month={openPoll.data.month} data-closes={closes}>
               <fieldset>
                 <legend class="sr-legend">{openPoll.data.question}</legend>
                 {openPoll.data.options.map((o, i) => (
@@ -47,8 +54,8 @@ function freeze(p: (typeof polls)[number]) {
                           {[o.authors, o.journal, o.date].filter(Boolean).join(' · ')}
                         </span>
                       )}
-                      {webUrl(o.url) && (
-                        <a class="opt-link" href={webUrl(o.url)} target="_blank" rel="noopener">
+                      {studyUrl(o.url) && (
+                        <a class="opt-link" href={studyUrl(o.url)} target="_blank" rel="noopener">
                           Read the study <Icon name="arrow" />
                         </a>
                       )}
@@ -60,6 +67,7 @@ function freeze(p: (typeof polls)[number]) {
                   </label>
                 ))}
               </fieldset>
+              {closes && <p class="opt-meta" style="margin:0 0 4px">Voting closes at the end of {new Date(closes).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} (UTC).</p>}
               <button class="btn" type="submit"><Icon name="check" /> Cast vote</button>
               <p class="vote-total" id="voteTotal" aria-live="polite"></p>
               <p class="vote-msg" id="voteMsg" aria-live="polite"></p>
@@ -70,7 +78,7 @@ function freeze(p: (typeof polls)[number]) {
             <p>Each month the community reviews standout neonatal publications and votes for the
               study with the greatest potential to change practice.</p>
             <p style="color:var(--ink-soft);font-size:.9rem">No poll is open right now, the next
-              Article of the Month ballot opens soon. Past results are below.</p>
+              Article of the Month ballot opens soon.{archive.length > 0 && ' Past results are below.'}</p>
           </>
         )}
       </div>
@@ -92,7 +100,7 @@ function freeze(p: (typeof polls)[number]) {
           return (
             <article class="box past" data-month={p.data.month} data-frozen={frozen ? '1' : '0'}>
               <div class="past-head">
-                <span class="tag">{p.data.month}</span>
+                <span class="tag">{monthName(p.data.month)}</span>
                 <span class="closed">Closed</span>
               </div>
               <p class="poll-q">{p.data.question}</p>
@@ -101,7 +109,7 @@ function freeze(p: (typeof polls)[number]) {
                   <li class="opt done" data-i={i}>
                     <span class="opt-body">
                       <span class="opt-title">
-                        {webUrl(o.url) ? <a href={webUrl(o.url)} target="_blank" rel="noopener">{o.title}</a> : o.title}
+                        {studyUrl(o.url) ? <a href={studyUrl(o.url)} target="_blank" rel="noopener">{o.title}</a> : o.title}
                       </span>
                       {(o.authors || o.journal || o.date) && (
                         <span class="opt-meta">
@@ -142,7 +150,9 @@ function freeze(p: (typeof polls)[number]) {
       transition: border-color .15s, background .15s;
     }
     .ballot .opt { padding-left: 40px; }
-    .ballot .opt input { position: absolute; left: 14px; top: 15px; }
+    .ballot .opt { margin: 0 0 10px; }
+    /* Undo the full-width text-field style that all form inputs get. */
+    .ballot .opt input { position: absolute; left: 14px; top: 16px; width: 16px; height: 16px; margin: 0; padding: 0; }
     .opt:hover { border-color: var(--ring); }
     .opt-body { display: block; }
     .opt-title { display: block; font-weight: 600; }

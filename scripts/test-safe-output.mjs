@@ -9,7 +9,8 @@ import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import matter from 'gray-matter';
 import { parse } from 'parse5';
-import { commentaryFile, pollFile, serializeCommentary, serializePoll } from './lib/serialize.mjs';
+import { studyUrl } from '../src/lib/safeOutput.mjs';
+import { commentaryFile, dropTemplatePrompt, pollFile, serializeCommentary, serializePoll } from './lib/serialize.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const EVIL = '</script><script>window.pwned=1</script><img src=x onerror="window.pwned=1">';
@@ -143,6 +144,20 @@ test('no page has inline scripts, which the security policy would block', () => 
       for (const k of Object.keys(attrs)) assert.ok(!/^on/i.test(k), `${k} handler in ${f}`);
     }
   }
+});
+
+test('a study link must point past the home page', () => {
+  assert.equal(studyUrl('https://pubmed.ncbi.nlm.nih.gov/'), '');
+  assert.equal(studyUrl('https://pubmed.ncbi.nlm.nih.gov/39986385/'), 'https://pubmed.ncbi.nlm.nih.gov/39986385/');
+  assert.equal(studyUrl('javascript:alert(1)'), '');
+});
+
+test('leftover template prompts are removed', () => {
+  const all = 'Choose from one of the following: prevention, treatment, diagnosis, prognosis, etiology, or systematic review.';
+  assert.equal(dropTemplatePrompt('Choose from one of the following: Treatment.'), 'Treatment.');
+  assert.equal(dropTemplatePrompt(all), '');
+  assert.equal(dropTemplatePrompt(`## Investigation\n\n${all}\n\n## Question`, 'Not specified.'), '## Investigation\n\nNot specified.\n\n## Question');
+  assert.equal(dropTemplatePrompt('Prevention, treatment'), 'Prevention, treatment');
 });
 
 test('a row cannot add frontmatter fields', () => {

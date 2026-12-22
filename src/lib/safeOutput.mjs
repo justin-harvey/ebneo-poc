@@ -8,6 +8,14 @@ export function jsonForScript(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
+/** webUrl, but '' for a bare home page (e.g. PubMed's), which is a placeholder and not a study. */
+export function studyUrl(value) {
+  const s = webUrl(value);
+  if (!s) return '';
+  const u = new URL(s);
+  return u.pathname === '/' && !u.search ? '' : s;
+}
+
 /** Returns the URL if it is a full http(s) address, otherwise ''. */
 export function webUrl(value) {
   const s = String(value ?? '').trim();

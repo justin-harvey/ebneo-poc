@@ -2,7 +2,7 @@
 title: "EBNEO COMMENTARY: Impact of attending neonatologist presence on neonatal intubation success and adverse events: a cohort study"
 slug: "ebneo-commentary-attendings-and-intubation-success"
 publish_date: 2026-04-19
-investigation: "Choose from one of the following: prevention, treatment, diagnosis, prognosis, etiology, quality improvement or continuing medical education, economics of healthcare or interventions, clinical prediction guides, differential diagnosis, or systematic review."
+investigation: ""
 pmid: ""
 doi: ""
 reviewer_email: "Christopher.angus2@nhs.net"
@@ -30,7 +30,7 @@ Telephone: 01642 850850 Ext 53517
 
 ## Investigation
 
-Choose from one of the following: prevention, treatment, diagnosis, prognosis, etiology, quality improvement or continuing medical education, economics of healthcare or interventions, clinical prediction guides, differential diagnosis, or systematic review.
+Not specified.
 
 ## Question
 

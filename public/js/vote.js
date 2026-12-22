@@ -29,7 +29,16 @@ if (form) {
   const btn = form.querySelector('button[type=submit]');
   const lock = () => form.querySelectorAll('input,button').forEach((el) => (el.disabled = true));
 
-  if (localStorage.getItem(key)) {
+  const closed = form.dataset.closes && form.dataset.closes < new Date().toISOString().slice(0, 10);
+  const showClosed = () => {
+    lock();
+    msg.textContent = 'Voting has closed. Here are the results.';
+    getResults(month).then((t) => paint(form, t, totalEl)).catch(() => {});
+  };
+
+  if (closed) {
+    showClosed();
+  } else if (localStorage.getItem(key)) {
     lock();
     msg.textContent = 'You have already voted in this poll. Here are the live results.';
     getResults(month).then((t) => paint(form, t, totalEl)).catch(() => {});
@@ -54,7 +63,8 @@ if (form) {
         ? 'You have already voted in this poll. Here are the live results.'
         : 'Thanks for voting! Here are the live results.';
       paint(form, data.tallies || {}, totalEl);
-    } catch {
+    } catch (err) {
+      if (err.message === 'poll_closed') { showClosed(); return; }
       btn.disabled = false;
       msg.textContent = 'Sorry, your vote could not be recorded. Please try again.';
     }

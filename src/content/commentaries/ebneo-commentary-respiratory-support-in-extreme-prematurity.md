@@ -2,7 +2,7 @@
 title: "EBNEO COMMENTARY: Respiratory Support Strategies in Extreme Prematurity"
 slug: "ebneo-commentary-respiratory-support-in-extreme-prematurity"
 publish_date: 2025-05-02
-investigation: "Choose from one of the following: Treatment."
+investigation: "Treatment."
 pmid: ""
 doi: "10.1016/j.jpeds.2024.114270"
 reviewer_email: "Narasimha.rao@nhs.net"
@@ -20,7 +20,7 @@ Email: Narasimha.rao@nhs.net
 
 ## Investigation
 
-Choose from one of the following: Treatment.
+Treatment.
 
 ## Question
 

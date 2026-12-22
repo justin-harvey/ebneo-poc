@@ -86,6 +86,15 @@ async function search() {
 let t;
 const debounced = () => { clearTimeout(t); t = setTimeout(search, 150); };
 q.addEventListener('input', debounced);
+// Results already update while typing; the button confirms the search and brings them into view.
+document.getElementById('filters').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearTimeout(t);
+  await search();
+  // The header stays on screen, so stop below it.
+  count.style.scrollMarginTop = document.querySelector('header.site').offsetHeight + 16 + 'px';
+  count.scrollIntoView({ block: 'start' });
+});
 inv.addEventListener('input', search);
 yr.addEventListener('input', search);
 

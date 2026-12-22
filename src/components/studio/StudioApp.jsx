@@ -1,6 +1,6 @@
 // EBNEO Studio — the admin SPA (plan S4).
 //
-// A single-file React app mounted client-only on /studio. Built for non-technical
+// A React app mounted client-only on /studio. Built for non-technical
 // doctors: plain language, inline help, reassurance, no Git/Markdown jargon.
 //
 // Flow: magic-link login (invite-only) -> authorization check against public.editors
@@ -11,8 +11,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { webUrl } from '../../lib/safeOutput.mjs';
 import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.js';
+import { BRAND_BLUE, BRAND_GREEN, confirmLeave, dirtyViews, Field, Info, snap, useUnsavedGuard } from './ui.jsx';
+import VoteManager from './VoteManager.jsx';
 
 const SECTIONS = [
   'Citation', 'Reviewed By', 'Investigation', 'Question', 'Methods',
@@ -36,48 +37,13 @@ function slugify(s) {
     .slice(0, 90);
 }
 
-// ---------------------------------------------------------------------------
-// Unsaved-changes guard. Each editing view registers whether it has unsaved
-// edits; navigation inside Studio (tabs, Back buttons, Guide, Sign out) asks
-// confirmLeave() first, and closing/reloading the browser tab gets the
-// browser's own "Leave site?" prompt.
-// ---------------------------------------------------------------------------
-const dirtyViews = new Set();
-
-function onBeforeUnload(e) {
-  if (dirtyViews.size === 0) return;
-  e.preventDefault();
-  e.returnValue = '';
-}
-if (typeof window !== 'undefined') window.addEventListener('beforeunload', onBeforeUnload);
-
-function useUnsavedGuard(key, isDirty) {
-  useEffect(() => {
-    if (isDirty) dirtyViews.add(key); else dirtyViews.delete(key);
-    return () => { dirtyViews.delete(key); };
-  }, [key, isDirty]);
-}
-
-function confirmLeave() {
-  if (dirtyViews.size === 0) return true;
-  const ok = window.confirm('You have unsaved changes. Leave without saving them?');
-  if (ok) dirtyViews.clear();
-  return ok;
-}
-
-// Stable comparison of an editable row against its last-saved snapshot.
-const snap = (v) => JSON.stringify(v ?? null);
-
-const BRAND_GREEN = '#70b030';
-const BRAND_BLUE = '#0070c0';
-
 const css = `
 *{box-sizing:border-box}
 body{margin:0}
 .st-wrap{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1a2b3c;background:#f4f6f8;min-height:100vh}
-.st-header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1.2rem;background:#0b2239;color:#fff}
+.st-header{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding:.8rem 1.2rem;background:#0b2239;color:#fff}
 .st-header h1{font-size:1.05rem;margin:0;font-weight:600;letter-spacing:.2px}
-.st-header .who{font-size:.82rem;opacity:.85;display:flex;gap:.8rem;align-items:center}
+.st-header .who{font-size:.82rem;opacity:.85;display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
 .st-main{max-width:1100px;margin:0 auto;padding:1.2rem}
 .st-btn{border:0;border-radius:7px;padding:.55rem 1rem;font-size:.9rem;font-weight:600;cursor:pointer;background:#e7ebef;color:#1a2b3c}
 .st-btn:hover{filter:brightness(.97)}
@@ -91,6 +57,13 @@ body{margin:0}
 .st-textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.5;min-height:420px}
 .st-label{display:block;font-size:.78rem;font-weight:600;color:#50606f;margin:.6rem 0 .25rem;text-transform:uppercase;letter-spacing:.3px}
 .st-help{font-size:.78rem;color:#6b7a88;margin:.2rem 0 0}
+.st-h2{margin:0 0 .6rem;font-size:1.05rem;color:${BRAND_BLUE}}
+.st-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.2rem .8rem;align-items:start}
+.st-found{display:flex;gap:.8rem;align-items:center;padding:.7rem 0;border-top:1px solid #e2e8ee}
+.st-study{display:flex;gap:.8rem;padding:1rem 0;border-top:1px solid #eef2f5}
+.st-ballot{display:flex;gap:.6rem;align-items:flex-start;border:1px solid #d7e0e8;border-radius:10px;padding:.7rem;margin-bottom:.5rem}
+.st-todo{margin:0;padding-left:1.1rem;font-size:.88rem;line-height:1.6}
+@media(max-width:820px){.st-grid-edit{grid-template-columns:1fr!important}}
 .st-row{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
 .st-grid-edit{display:grid;grid-template-columns:1.2fr 1fr;gap:1.2rem;align-items:start}
 .st-list-item{display:flex;align-items:center;justify-content:space-between;padding:.6rem .4rem;border-bottom:1px solid #eef2f5;cursor:pointer}
@@ -98,6 +71,8 @@ body{margin:0}
 .st-badge{font-size:.7rem;font-weight:700;padding:.15rem .5rem;border-radius:999px;text-transform:uppercase;letter-spacing:.4px}
 .st-badge.published{background:#e3f4d9;color:#3d6b17}
 .st-badge.draft{background:#fdecc8;color:#8a6100}
+.st-badge.scheduled{background:#e0edfa;color:#1d5486}
+.st-badge.closed{background:#e7ebef;color:#50606f}
 .st-badge.review{background:#ffe0e0;color:#a11}
 .st-check{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}
 .st-chip{font-size:.72rem;padding:.2rem .5rem;border-radius:6px;border:1px solid #d7e0e8;color:#8795a2}
@@ -124,7 +99,7 @@ body{margin:0}
 .st-toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .st-spacer{flex:1}
 a.st-link{color:${BRAND_BLUE}}
-.st-tabs{display:flex;gap:.3rem;margin-bottom:1.2rem;border-bottom:1px solid #e2e8ee}
+.st-tabs{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:1.2rem;border-bottom:1px solid #e2e8ee}
 .st-tab{padding:.55rem 1rem;border:0;background:transparent;font-size:.92rem;font-weight:600;color:#6b7a88;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
 .st-tab:hover{color:#1a2b3c}
 .st-tab.active{color:${BRAND_BLUE};border-bottom-color:${BRAND_BLUE}}
@@ -152,17 +127,6 @@ a.st-link{color:${BRAND_BLUE}}
 
 function Styles() {
   return <style dangerouslySetInnerHTML={{ __html: css }} />;
-}
-
-// A small "?" badge with a hover/focus tooltip. Dependency-free; used inline next
-// to tab labels and non-obvious fields. tabIndex=-1 when nested inside another
-// focusable control (the tabs), so it doesn't add a second tab stop.
-function Info({ text, tabIndex = 0 }) {
-  return (
-    <span className="st-info" tabIndex={tabIndex} role="img" aria-label={`Help: ${text}`}>
-      ?<span className="st-tip">{text}</span>
-    </span>
-  );
 }
 
 // ------------------------------------------------------------ db health bar
@@ -622,19 +586,6 @@ function Editor({ id, userId, onBack, onLeave }) {
 }
 
 // ---------------------------------------------------------------- shared field
-function Field({ label, value, onChange, type = 'text', placeholder, list, help, info }) {
-  return (
-    <>
-      <label className="st-label">{label}{info && <Info text={info} />}</label>
-      <input
-        className="st-input" type={type} list={list} value={value ?? ''}
-        placeholder={placeholder} onChange={(e) => onChange(e.target.value)}
-      />
-      {help && <p className="st-help">{help}</p>}
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- rosters
 const ROSTER_GROUPS = [
   { grp: 'board', label: 'Executive Board' },
@@ -794,239 +745,94 @@ function RosterManager() {
   );
 }
 
-// ---------------------------------------------------------------- polls
-const EMPTY_OPTION = { title: '', authors: '', journal: '', date: '', url: '' };
-const EMPTY_POLL = {
-  id: null, month: '', question: 'Which study is most likely to impact neonatal care?',
-  status: 'open', options: [{ ...EMPTY_OPTION }, { ...EMPTY_OPTION }], results: null, body: '',
-};
+// ---------------------------------------------------------------- guided tour
+// ---------------------------------------------------------------- comments
+const COMMENT_VIEWS = [
+  { id: 'pending', label: 'Waiting' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'rejected', label: 'Rejected' },
+];
 
-function PollManager() {
-  const [polls, setPolls] = useState(null);
-  const [err, setErr] = useState('');
-  const [editing, setEditing] = useState(null); // poll row being edited, or null
+function CommentManager({ onChange }) {
+  const [view, setView] = useState('pending');
+  const [rows, setRows] = useState(null);
   const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [loadingTallies, setLoadingTallies] = useState(false);
-  const [editingSaved, setEditingSaved] = useState(null); // snapshot of `editing` when opened
-  useUnsavedGuard('poll', editing !== null && snap(editing) !== editingSaved);
+  const [busy, setBusy] = useState(null); // id being changed
 
-  function load() {
-    supabase.from('polls').select('*').order('month', { ascending: false })
-      .then(({ data, error }) => { if (error) setErr(error.message); else setPolls(data || []); });
-  }
-  useEffect(load, []);
-
-  function openNew() {
-    const fresh = { ...EMPTY_POLL, options: [{ ...EMPTY_OPTION }, { ...EMPTY_OPTION }] };
-    setMsg(null); setEditing(fresh); setEditingSaved(snap(fresh));
-  }
-  function openEdit(p) {
-    const copy = JSON.parse(JSON.stringify(p));
-    setMsg(null); setEditing(copy); setEditingSaved(snap(copy));
-  }
-  function closeEditor() { if (confirmLeave()) setEditing(null); }
-
-  const setField = (k, v) => setEditing((e) => ({ ...e, [k]: v }));
-  const setOption = (i, k, v) =>
-    setEditing((e) => ({ ...e, options: e.options.map((o, j) => (j === i ? { ...o, [k]: v } : o)) }));
-  const addOption = () => setEditing((e) => ({ ...e, options: [...e.options, { ...EMPTY_OPTION }] }));
-  const removeLastOption = () =>
-    setEditing((e) => {
-      if (e.options.length <= 2) return e;
-      const lastIdx = String(e.options.length - 1);
-      let results = e.results;
-      if (results && Object.prototype.hasOwnProperty.call(results, lastIdx)) {
-        results = { ...results };
-        delete results[lastIdx];
-        if (!Object.keys(results).length) results = null;
-      }
-      return { ...e, options: e.options.slice(0, -1), results };
-    });
-
-  async function loadLiveTallies() {
-    const month = editing?.month?.trim();
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
-      setMsg({ kind: 'err', text: 'Enter a valid month (YYYY-MM) first.' });
-      return;
-    }
-    setLoadingTallies(true); setMsg(null);
-    try {
-      const res = await fetch('/api/results?month=' + encodeURIComponent(month));
-      if (!res.ok) throw new Error('Could not load live tallies.');
-      const { tallies } = await res.json();
-      const t = tallies || {};
-      const next = {};
-      editing.options.forEach((_, i) => { next[String(i)] = Number(t[String(i)] || 0); });
-      const total = Object.values(next).reduce((a, b) => a + b, 0);
-      setEditing((e) => ({ ...e, results: next }));
-      setMsg({
-        kind: 'ok',
-        text: total
-          ? `Loaded ${total} live ${total === 1 ? 'vote' : 'votes'} for ${month}. Click “Save poll” to freeze them.`
-          : `No live votes recorded for ${month} yet (filled zeros).`,
+  useEffect(() => {
+    let current = true; // ignore a slow answer for a view the editor has left
+    setRows(null);
+    supabase
+      .from('review_comments')
+      .select('id,slug,name,affiliation,email,body,status,created_at,commentaries(title)')
+      .eq('status', view)
+      .order('created_at', { ascending: view === 'pending' })
+      .limit(200)
+      .then(({ data, error }) => {
+        if (!current) return;
+        if (error) setMsg({ kind: 'err', text: error.message });
+        setRows(data || []);
       });
-    } catch {
-      setMsg({ kind: 'err', text: 'Could not reach /api/results to load live tallies.' });
-    } finally {
-      setLoadingTallies(false);
-    }
-  }
+    return () => { current = false; };
+  }, [view]);
 
-  function setResult(i, v) {
-    setEditing((e) => {
-      const results = { ...(e.results || {}) };
-      if (v === '' || v == null) delete results[String(i)];
-      else results[String(i)] = Number(v);
-      return { ...e, results: Object.keys(results).length ? results : null };
-    });
-  }
-
-  async function save() {
-    const e = editing;
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.month)) { setMsg({ kind: 'err', text: 'Month must look like 2026-11 (valid month 01–12).' }); return; }
-    if (e.options.some((o) => !o.title.trim())) { setMsg({ kind: 'err', text: 'Every candidate study needs a title.' }); return; }
-    if (e.options.some((o) => o.url?.trim() && !webUrl(o.url))) { setMsg({ kind: 'err', text: 'Study links must be full web addresses starting with https://' }); return; }
-    setBusy(true); setMsg(null);
-    const payload = {
-      month: e.month.trim(), question: e.question || EMPTY_POLL.question, status: e.status,
-      options: e.options.map((o) => ({
-        title: o.title.trim(), authors: o.authors || '', journal: o.journal || '',
-        date: o.date || '', url: (o.url || '').trim(),
-      })),
-      results: e.status === 'closed' && e.results && Object.keys(e.results).length ? e.results : null,
-      body: e.body || '',
-    };
-    // New poll => insert (a duplicate month errors instead of silently
-    // overwriting an existing ballot). Existing poll => update by id.
-    const { error } = e.id
-      ? await supabase.from('polls').update(payload).eq('id', e.id)
-      : await supabase.from('polls').insert(payload);
-    setBusy(false);
-    if (error) {
-      setMsg({ kind: 'err', text: error.code === '23505' ? 'A poll already exists for that month. Open it from the list to edit it.' : error.message });
+  // Row-level security turns a refused change into "0 rows", so check that one came back.
+  async function run(row, query, done) {
+    setBusy(row.id); setMsg(null);
+    const { data, error } = await query.eq('id', row.id).select('id');
+    setBusy(null);
+    if (error || !data?.length) {
+      setMsg({ kind: 'err', text: error?.message || 'Nothing was changed. The comment may already be gone. Reload the page.' });
       return;
     }
-    setMsg({ kind: 'ok', text: 'Poll saved. A rebuild has started; the Vote page updates in a minute or two.' });
-    dirtyViews.delete('poll');
-    setEditing(null); load();
+    setRows((rs) => (rs || []).filter((r) => r.id !== row.id));
+    setMsg({ kind: 'ok', text: done });
+    onChange();
   }
-
-  async function remove(p) {
-    if (!window.confirm(`Delete the ${p.month} poll? This cannot be undone.`)) return;
-    const { error } = await supabase.from('polls').delete().eq('id', p.id);
-    if (error) { setMsg({ kind: 'err', text: error.message }); return; }
-    setMsg({ kind: 'ok', text: `Deleted the ${p.month} poll.` });
-    load();
-  }
-
-  if (err) return <div className="st-note err">{err}</div>;
-  if (!polls) return <div className="st-card">Loading…</div>;
-
-  if (editing) {
-    const e = editing;
-    return (
-      <div>
-        <div className="st-toolbar" style={{ marginBottom: '1rem' }}>
-          <button className="st-btn" onClick={closeEditor}>← Back to polls</button>
-          <div className="st-spacer" />
-          <button className="st-btn primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save poll'}</button>
-        </div>
-        {msg && <div className={`st-note ${msg.kind}`}>{msg.text}</div>}
-        <div className="st-card">
-          <div className="st-row">
-            <Field label="Ballot month" value={e.month} onChange={(v) => setField('month', v)} placeholder="2026-11"
-              help="This is the ballot's key and sort order. One poll per month."
-              info="Format YYYY-MM. Always use a FUTURE month when creating a new poll — never reuse the month that is currently live, or you’ll disturb the open ballot." />
-            <div>
-              <label className="st-label">Status<Info text="Only one poll should be “Open” at a time — that’s the live ballot on the Vote page. Set older ones to “Closed” to archive them." /></label>
-              <select className="st-select" value={e.status} onChange={(ev) => setField('status', ev.target.value)}>
-                <option value="open">Open (accepting votes)</option>
-                <option value="closed">Closed (archived)</option>
-              </select>
-              <p className="st-help">Only one poll should be open at a time.</p>
-            </div>
-          </div>
-          <Field label="Question" value={e.question} onChange={(v) => setField('question', v)} />
-        </div>
-
-        <div className="st-card">
-          <div className="st-toolbar">
-            <h2 style={{ margin: 0, fontSize: '1.05rem', color: BRAND_BLUE }}>Candidate studies</h2>
-            <div className="st-spacer" />
-            {e.status === 'closed' && (
-              <button className="st-btn blue" onClick={loadLiveTallies} disabled={loadingTallies}
-                title="Fetch live vote counts from /api/results and prefill Final vote count">
-                {loadingTallies ? 'Loading tallies…' : '↓ Load live tallies'}
-              </button>
-            )}
-            <button className="st-btn" onClick={removeLastOption} disabled={e.options.length <= 2}>Remove last</button>
-            <button className="st-btn" onClick={addOption}>+ Add study</button>
-          </div>
-          <div className="st-note info">
-            The order of studies is permanent once voting opens, each study's position is its vote id.
-            Add or remove from the end before the poll goes live; don't reorder afterwards.
-          </div>
-          {e.options.map((o, i) => (
-            <div key={i} className="st-card" style={{ background: '#f8fafc' }}>
-              <label className="st-label">Study {i + 1}</label>
-              <Field label="Title" value={o.title} onChange={(v) => setOption(i, 'title', v)} />
-              <div className="st-row">
-                <Field label="Authors" value={o.authors} onChange={(v) => setOption(i, 'authors', v)} placeholder="Harris DL, et al." />
-                <Field label="Journal" value={o.journal} onChange={(v) => setOption(i, 'journal', v)} placeholder="N Engl J Med" />
-              </div>
-              <div className="st-row">
-                <Field label="Date / year" value={o.date} onChange={(v) => setOption(i, 'date', v)} placeholder="2026" />
-                <Field label="Link (URL)" value={o.url} onChange={(v) => setOption(i, 'url', v)} placeholder="https://pubmed.ncbi.nlm.nih.gov/…" />
-              </div>
-              {e.status === 'closed' && (
-                <Field label="Final vote count (optional)" type="number"
-                  value={e.results?.[String(i)] ?? ''} onChange={(v) => setResult(i, v)}
-                  help="Set these to freeze the final tally shown on the archived poll." />
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="st-card">
-          <label className="st-label">Intro text (optional)</label>
-          <p className="st-help" style={{ marginTop: 0 }}>Short note shown with the ballot. Plain text.</p>
-          <textarea className="st-textarea" style={{ minHeight: 120 }} value={e.body}
-            onChange={(ev) => setField('body', ev.target.value)} />
-        </div>
-      </div>
-    );
-  }
+  const setStatus = (row, status) =>
+    run(row, supabase.from('review_comments').update({ status }), status === 'approved'
+      ? 'Approved. It appears under the review within about a minute.'
+      : row.status === 'approved' ? 'Rejected. It leaves the site within about a minute.' : 'Rejected. It will not appear on the site.');
+  const remove = (row) => {
+    if (!window.confirm(`Permanently delete the comment from ${row.name}? This cannot be undone.`)) return;
+    run(row, supabase.from('review_comments').delete(), 'Deleted.');
+  };
 
   return (
     <div>
-      <div className="st-toolbar" style={{ marginBottom: '1rem' }}>
-        <p className="st-help" style={{ margin: 0 }}>The newest open poll is the live ballot on the Vote page; the rest are archived.</p>
-        <div className="st-spacer" />
-        <button className="st-btn primary" data-tour="new-poll" onClick={openNew}>+ New poll</button>
+      <div className="st-note info">
+        Readers’ comments wait here until an editor approves them. Check for patient details, advertising and
+        abuse before approving. You can’t change a reader’s wording.
       </div>
-      {msg && <div className={`st-note ${msg.kind}`}>{msg.text}</div>}
-      <div className="st-card">
-        {polls.map((p) => (
-          <div key={p.id} className="st-list-item">
-            <div onClick={() => openEdit(p)} style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600 }}>{p.month} · {p.question}</div>
-              <div className="st-help">{p.options?.length || 0} studies{p.results ? ' · final tally frozen' : ''}</div>
-            </div>
-            <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
-              <span className={`st-badge ${p.status === 'open' ? 'published' : 'draft'}`}>{p.status}</span>
-              <button className="st-btn" onClick={() => openEdit(p)}>Edit</button>
-              <button className="st-btn danger" onClick={() => remove(p)}>Delete</button>
-            </div>
-          </div>
+      <div className="st-toolbar" data-tour="comments" style={{ margin: '1rem 0' }}>
+        {COMMENT_VIEWS.map((v) => (
+          <button key={v.id} className={`st-btn ${view === v.id ? 'blue' : ''}`} aria-pressed={view === v.id}
+            onClick={() => { setMsg(null); setView(v.id); }}>{v.label}</button>
         ))}
-        {polls.length === 0 && <div className="st-help">No polls yet. Create the first ballot.</div>}
       </div>
+      <div role="status">{msg && <div className={`st-note ${msg.kind}`}>{msg.text}</div>}</div>
+      {!rows && <div className="st-card">Loading…</div>}
+      {rows?.length === 0 && <div className="st-card">{view === 'pending' ? 'No comments are waiting.' : 'Nothing here.'}</div>}
+      {rows?.map((r) => (
+        <div key={r.id} className="st-card">
+          <div style={{ fontWeight: 600 }}>{r.name}{r.affiliation && `, ${r.affiliation}`}</div>
+          <div className="st-help">
+            {new Date(r.created_at).toLocaleString()} · on{' '}
+            <a className="st-link" href={`/${r.slug}/`} target="_blank" rel="noopener">{r.commentaries?.title || r.slug}</a>
+            {r.email && <> · {r.email} (not published)</>}
+          </div>
+          <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.body}</p>
+          <div className="st-toolbar">
+            {r.status !== 'approved' && <button className="st-btn primary" disabled={busy !== null} onClick={() => setStatus(r, 'approved')}>Approve</button>}
+            {r.status !== 'rejected' && <button className="st-btn" disabled={busy !== null} onClick={() => setStatus(r, 'rejected')}>Reject</button>}
+            <button className="st-btn danger" disabled={busy !== null} onClick={() => remove(r)}>Delete</button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- guided tour
 const TOUR_KEY = 'ebneo_studio_tour_done_v1';
 
 // Each step can set the tab it belongs to and (optionally) anchor to an element
@@ -1036,12 +842,12 @@ const TOUR_STEPS = [
   {
     center: true,
     title: 'Welcome to EBNEO Studio',
-    body: 'This is your private editing area. You got in with a one-time sign-in link sent to your email — no password to remember. Let’s take 30 seconds to walk through the three things you’ll do here. You can close this anytime and reopen it from the “Guide” button at the top right.',
+    body: 'This is your private editing area. You got in with a one-time sign-in link sent to your email — no password to remember. Let’s take 30 seconds to walk through the main things you’ll do here. You can close this anytime and reopen it from the “Guide” button at the top right.',
   },
   {
     tab: 'commentaries', target: '[data-tour="tabs"]',
-    title: 'Three sections',
-    body: 'Everything lives under these three tabs: Commentaries (the article summaries), Board & Founders (the people shown on the Team page), and Polls (the monthly vote).',
+    title: 'Four sections',
+    body: 'Everything lives under these four tabs: Commentaries (the article summaries), Board & Founders (the people shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
   },
   {
     tab: 'commentaries', target: '[data-tour="new-commentary"]',
@@ -1065,13 +871,18 @@ const TOUR_STEPS = [
   },
   {
     tab: 'polls', target: '[data-tour="new-poll"]',
-    title: 'The monthly poll',
-    body: 'The Polls tab lists every ballot. The newest “Open” poll is the live vote on the public site; older ones are “Closed” and archived. Only one poll should be open at a time.',
+    title: 'The monthly vote',
+    body: 'This tab shows the vote that is open now, the ones coming up, and past results. To start one, click “+ New vote” and search PubMed for each study. The details fill in for you.',
   },
   {
     tab: 'polls', target: '[data-tour="new-poll"]',
-    title: 'Always set up a future month',
-    body: 'Polls run one month at a time. To set up a ballot, click “+ New poll” and choose a FUTURE month (e.g. 2026-12). Never reuse the month that is currently live — always pick the next one, so you don’t disturb the open ballot people are voting in.',
+    title: 'Schedule it and leave it',
+    body: 'Save a draft while you decide, then click “Schedule”. The vote opens and closes by itself on its dates, and the final count is saved. Once people have voted, the list of studies is locked.',
+  },
+  {
+    tab: 'comments', target: '[data-tour="comments"]',
+    title: 'Approve readers’ comments',
+    body: 'Comments that readers send appear under “Waiting”, and the number on the tab shows how many. Nothing is public until you click “Approve”. You can reject or delete an approved comment later and it comes off the site.',
   },
   {
     center: true,
@@ -1159,7 +970,8 @@ function Tour({ steps, step, onNext, onPrev, onClose, goTo }) {
 export default function StudioApp() {
   const [session, setSession] = useState(undefined); // undefined=loading
   const [editor, setEditor] = useState(undefined);   // undefined=unknown, null=not-editor, {role}
-  const [tab, setTab] = useState('commentaries');    // commentaries | rosters | polls
+  const [tab, setTab] = useState('commentaries');    // commentaries | rosters | polls | comments
+  const [waiting, setWaiting] = useState(0);         // comments awaiting approval
   const [view, setView] = useState({ name: 'list' });
   const [tour, setTour] = useState(null);            // null=closed, else { steps, i }
 
@@ -1189,6 +1001,12 @@ export default function StudioApp() {
     supabase.from('editors').select('role').eq('id', session.user.id).maybeSingle()
       .then(({ data }) => setEditor(data || null));
   }, [session]);
+
+  function countWaiting() {
+    supabase.from('review_comments').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+      .then(({ count }) => setWaiting(count || 0));
+  }
+  useEffect(() => { if (editor) countWaiting(); }, [editor, tab]);
 
   // Show the walkthrough automatically the first time a real editor signs in.
   useEffect(() => {
@@ -1242,7 +1060,8 @@ export default function StudioApp() {
           {[
             { id: 'commentaries', label: 'Commentaries', tip: 'The article summaries. Create, edit, and publish commentaries here.' },
             { id: 'rosters', label: 'Board & Founders', tip: 'The two lists of people shown on the Team page (/team). Each list saves on its own.' },
-            { id: 'polls', label: 'Polls', tip: 'The monthly study vote. One ballot per month; set up the next month ahead of time.' },
+            { id: 'polls', label: 'Votes', tip: 'The monthly study vote. Prepare next month’s ballot here and it opens by itself.' },
+            { id: 'comments', label: waiting ? `Comments (${waiting})` : 'Comments', tip: 'Comments from readers. Nothing appears on the site until you approve it.' },
           ].map((t) => (
             <button
               key={t.id}
@@ -1275,7 +1094,8 @@ export default function StudioApp() {
             onLeave={() => { if (confirmLeave()) setView({ name: 'list' }); }} />
         )}
         {tab === 'rosters' && <RosterManager />}
-        {tab === 'polls' && <PollManager />}
+        {tab === 'polls' && <VoteManager />}
+        {tab === 'comments' && <CommentManager onChange={countWaiting} />}
       </main>
       {tour && (
         <Tour

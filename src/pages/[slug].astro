@@ -18,12 +18,6 @@ const date = dateObj
   ? dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
   : null;
 const year = dateObj ? dateObj.getUTCFullYear() : null;
-// Pagefind meta read off the archive results (full-text search is built in M4a).
-const meta = [
-  d.investigation && `investigation:${d.investigation}`,
-  year && `year:${year}`,
-  date && `date:${date}`,
-].filter(Boolean).join(', ');
 const siteUrl = (Astro.site?.href ?? 'https://ebneo.org/').replace(/\/$/, '');
 const seo = commentaryMeta({ entry, siteUrl });
 ---
@@ -38,9 +32,10 @@ const seo = commentaryMeta({ entry, siteUrl });
     <p class="breadcrumb"><a href="/reviews/">← All reviews</a></p>
     <article class="article" data-pagefind-body
       data-pagefind-filter={d.investigation ? `investigation:${d.investigation}` : undefined}
-      data-pagefind-sort={dateObj ? `date:${dateObj.toISOString().slice(0, 10)}` : undefined}
-      data-pagefind-meta={meta || undefined}>
-      {year && <span data-pagefind-filter={`year:${year}`} hidden></span>}
+      data-pagefind-sort={dateObj ? `date:${dateObj.toISOString().slice(0, 10)}` : undefined}>
+      {/* One element per value: Pagefind reads everything after "name:" as that value. */}
+      {d.investigation && <span data-pagefind-meta={`investigation:${d.investigation}`} hidden></span>}
+      {year && <span data-pagefind-filter={`year:${year}`} data-pagefind-meta={`year:${year}`} hidden></span>}
       <h1>{d.title}</h1>
       <p class="byline">
         {date && <span>{date}</span>}
@@ -53,5 +48,29 @@ const seo = commentaryMeta({ entry, siteUrl });
         <a class="btn" href="/reviews/"><Icon name="file" /> Back to all reviews</a>
       </p>
     </article>
+
+    <!-- Shown by comments.js once the comments service answers. -->
+    <section class="article comments" id="comments" data-slug={entry.id} aria-labelledby="commentsTitle" hidden>
+      <h2 id="commentsTitle">Comments</h2>
+      <p id="commentNone" hidden>No comments yet.</p>
+      <ul id="commentList" class="comment-list"></ul>
+      <h3>Add a comment</h3>
+      <p class="comment-note">An editor reads every comment before it appears. Your name, affiliation and comment
+        will be public. Please do not include anything that could identify a patient.</p>
+      <form id="commentForm">
+        <label for="cm-name">Name</label>
+        <input id="cm-name" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required />
+        <label for="cm-aff">Affiliation (optional)</label>
+        <input id="cm-aff" name="affiliation" type="text" autocomplete="organization" maxlength="120" />
+        <label for="cm-email">Email (optional, seen only by the editors)</label>
+        <input id="cm-email" name="email" type="email" autocomplete="email" maxlength="254" />
+        <p hidden><label>Leave this empty: <input name="website" tabindex="-1" autocomplete="off" /></label></p>
+        <label for="cm-body">Comment</label>
+        <textarea id="cm-body" name="body" rows="5" minlength="2" maxlength="3000" required></textarea>
+        <button class="btn" type="submit">Send for approval</button>
+        <p id="commentMsg" class="comment-msg" role="status"></p>
+      </form>
+    </section>
   </section>
+  <script is:inline type="module" src="/js/comments.js"></script>
 </Base>

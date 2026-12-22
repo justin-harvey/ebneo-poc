@@ -81,25 +81,39 @@ The home-page people lists are edited under the **Board & Founders** tab.
 4. Click **Save list** for that group. A rebuild starts and the home page updates
    in a minute or two. (Save each list separately.)
 
-## The monthly poll (Vote)
+## The monthly vote
 
-The monthly Article-of-the-Month ballot is edited under the **Polls** tab.
+Votes are put together under the **Votes** tab, which shows what is open now, what is coming up, and past results.
 
-1. **+ New poll** to open a ballot. Set the **ballot month** (e.g. `2026-11`), the
-   question, and **Status = Open**. Only one poll should be open at a time; set the
-   previous one to **Closed**.
-2. Add 2 or more **candidate studies** (title, authors, journal, date, link).
-   The order is permanent once voting opens, so add or remove studies from the end
-   before the poll goes live and do not reorder afterwards.
-3. **Save poll.** The newest open poll becomes the live ballot on `/vote`; closed
-   polls move to the archive.
-4. To freeze a closed poll's final numbers on the archived page, set each study's
-   **Final vote count** (shown when Status is Closed) and save.
+1. Click **+ New vote** and choose the month. The opening and closing dates fill in; change them if you like.
+2. **Find each study on PubMed.** Type words from the title, or paste a PubMed link, PMID or DOI, then click **+ Add**.
+   The title, authors, journal, date and link fill in. If a study isn't on PubMed, use **+ Add a study by hand**.
+3. Check the **Preview** and the **Still to do** list.
+4. Click **Save draft** to finish later (only editors see drafts), **Schedule** to have it open by itself on its date, or
+   **Open now**.
 
-Live votes are tallied in Supabase and shown on the public `/vote` page; one vote
-per browser (a cookie, not fraud-proof), matching the previous site.
+Only one vote is open at a time. When a new one opens, the previous one closes and its final count is saved. A vote also
+closes by itself after its last day. Dates use UTC, and changes happen within the hour, plus a minute or two for the site to update.
+
+- **Once someone has voted**, you can correct wording but not add, remove or reorder studies.
+- **Add a past result** records an earlier month's vote with its final counts.
+- **Deleting** a vote also deletes its votes.
+
+People vote without signing in, once per browser. That is not fraud-proof.
 
 ---
+
+## Readers' comments
+
+Readers can comment under any review without an account. **Nothing appears until an editor approves it.**
+
+1. Open the **Comments** tab. The number on the tab is how many are waiting.
+2. Read each comment. Look for patient details, advertising and abuse.
+3. Click **Approve** to publish it, or **Reject** to keep it off the site. Both take effect within about a minute.
+4. **Delete** removes it permanently. Use this if a comment contains patient details or someone asks for theirs to be removed.
+
+You can take down an approved comment later: choose **Approved**, then **Reject** or **Delete**. You can't edit a
+reader's wording. Studio does not send an email when a comment arrives, so check the tab regularly.
 
 ## For admins / developers
 

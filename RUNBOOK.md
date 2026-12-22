@@ -57,6 +57,21 @@ The fastest, safest rollback is Netlify's, because content and code are both in 
   numbers into its `results` (via `/studio` → Polls) bakes them into the static archive page. Treat
   the cookie dedupe as best-effort, not a security control.
 
+## Vote scheduling
+
+- Migration `0008` adds drafts, dates and `advance_polls()`, which `pg_cron` runs at 2 minutes past each hour. **Apply it before deploying.**
+- Check it: `select status, start_time, return_message from cron.job_run_details order by start_time desc limit 5;`
+- If it stops, `/api/vote` still refuses votes after the closing date. Editors can open and close votes by hand in Studio.
+
+## Comments backend
+
+- `netlify/functions/comments.mjs` serves `/api/comments`; the table and `submit_comment()` come from migration `0007`.
+- **Apply `0007` to Supabase before deploying.** Without it the comment section stays hidden and the Studio tab shows an error.
+- Limits are in the database: 5 attempts per hour per sender (a keyed hash of the IP address, deleted when the next comment
+  arrives after a day), and new comments are refused while 300 are waiting.
+- To turn comments off quickly: `revoke execute on function public.submit_comment(text,text,text,text,text,text) from service_role;`
+  stops new ones. `revoke select on public.review_comments from service_role;` hides the whole section.
+
 ## Redirects
 - `public/_redirects` holds the legacy WordPress → new-slug 301s (dated `/YYYY/MM/...` URLs) plus the
   preserved video post. Verified live post-deploy (301 → 200). Add a line when a slug ever changes.

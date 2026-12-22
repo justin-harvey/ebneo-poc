@@ -35,6 +35,7 @@ const polls = defineCollection({
       .string()
       .default('Which study is most likely to impact neonatal care?'),
     status: z.enum(['open', 'closed']).default('open'),
+    closes_on: z.string().optional(), // last voting day, UTC
     // 2–3 candidate studies. The array index is the stable vote id (0,1,2…).
     options: z
       .array(

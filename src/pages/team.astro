@@ -23,13 +23,11 @@ import founders from '../data/founders.json';
     </div>
 
     <h2 id="board" class="section"><Icon name="users" />Executive Board</h2>
-    <p class="section-sub">Neonatologists and researchers guiding the society's evidence mission.</p>
     <div class="grid board">
       {board.members.map((p) => <PersonCard {...p} />)}
     </div>
 
     <h2 class="section"><Icon name="award" />Founders &amp; Past Board Chairs</h2>
-    <p class="section-sub">The clinicians who established EBNEO.</p>
     <div class="grid board">
       {founders.members.map((p) => <PersonCard {...p} />)}
     </div>

@@ -25,10 +25,10 @@ const years = [...new Set(items.map((i) => i.year).filter(Boolean))].sort((a, b)
     <p class="section-sub">Structured critical appraisals of recent, high-impact neonatal trials.
       Search and filter {items.length} commentaries.</p>
 
-    <div class="filters">
+    <form class="filters" id="filters" role="search" action="/reviews/" method="get">
       <div class="f grow">
         <label for="q">Search</label>
-        <input id="q" type="search" placeholder="Trial name, topic, intervention…" autocomplete="off" />
+        <input id="q" name="q" type="search" placeholder="Trial name, topic, intervention…" autocomplete="off" />
       </div>
       <div class="f">
         <label for="inv">Type of investigation</label>
@@ -44,7 +44,8 @@ const years = [...new Set(items.map((i) => i.year).filter(Boolean))].sort((a, b)
           {years.map((y) => <option value={y}>{y}</option>)}
         </select>
       </div>
-    </div>
+      <button class="btn" type="submit"><Icon name="search" />Search</button>
+    </form>
 
     <h2 class="sr-only">Results</h2>
     <p class="count" id="count"></p>

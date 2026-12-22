@@ -34,16 +34,12 @@ async function main() {
 
   const { data: rows, error } = await supabase
     .from('polls')
-    .select('month,question,status,options,results,body');
+    .select('month,question,status,closes_on,options,results,body')
+    .in('status', ['open', 'closed']); // drafts and scheduled votes stay private
 
   if (error) { console.error('Fetch failed:', error.message); process.exit(1); }
 
-  // Polls can be legitimately empty only before any ballot exists; still, a zero
-  // result here most likely means a misconfig, so skip the cleanup wipe and warn.
-  if (rows.length === 0) {
-    console.warn('No polls returned; leaving existing poll files untouched.');
-    return;
-  }
+  // No public votes is a valid state (all drafts, or none yet): the Vote page then says so.
 
   // Serialize everything first, so a bad row stops the build before any file changes.
   const files = rows.map((r) => [pollFile(r), serializePoll(r)]);

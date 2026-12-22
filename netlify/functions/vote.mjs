@@ -57,12 +57,14 @@ export default async (req) => {
   // Verify the poll exists, is currently open, and the chosen option index is in bounds.
   const { data: poll, error: pollErr } = await supabase
     .from('polls')
-    .select('status,options')
+    .select('status,options,closes_on')
     .eq('month', month)
     .maybeSingle();
   if (pollErr) return json({ error: 'read_failed' }, { status: 500 });
   if (!poll) return json({ error: 'poll_not_found' }, { status: 404 });
-  if (poll.status !== 'open') return json({ error: 'poll_closed' }, { status: 409 });
+  // The hourly job closes the vote shortly after its last day (UTC); refuse votes until it does.
+  const ended = poll.closes_on && poll.closes_on < new Date().toISOString().slice(0, 10);
+  if (poll.status !== 'open' || ended) return json({ error: 'poll_closed' }, { status: 409 });
   const optionCount = Array.isArray(poll.options) ? poll.options.length : 0;
   if (option >= optionCount) return json({ error: 'bad_option' }, { status: 400 });
 

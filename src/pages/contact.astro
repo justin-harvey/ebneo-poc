@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import { SOCIAL } from '../data/society';
 ---
 <Base title="Contact" description="Questions, partnerships, or press, contact EBNEO.">
   <section class="panel">
@@ -24,9 +25,18 @@ import Icon from '../components/Icon.astro';
         <h2>Stay connected</h2>
         <p>EBNEO is a registered non-profit organisation in Sweden.<br />
           Org. number: <strong>802493-2538</strong></p>
-        <p><a href="https://x.com/EBNEO" rel="noopener"><Icon name="twitter" /> @EBNEO on X</a></p>
+        <ul class="social-list">
+          {SOCIAL.map((s) => (
+            <li><a href={s.href} rel="noopener"><Icon name={s.icon} /> EBNEO on {s.name}</a></li>
+          ))}
+        </ul>
         <p>Subscribe to the newsletter for new commentaries and voting announcements.</p>
       </div>
     </div>
   </section>
+
+  <style>
+    .social-list { list-style: none; padding: 0; margin: 0 0 16px; }
+    .social-list li { margin: 0 0 8px; }
+  </style>
 </Base>

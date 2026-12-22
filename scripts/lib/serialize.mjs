@@ -31,8 +31,16 @@ export function pollFile(row) {
 function dateOnly(v) {
   if (!v) return '';
   const m = String(v).match(/^(\d{4}-\d{2}-\d{2})(?:T.*)?$/);
-  check(m, 'publish date', v);
+  check(m, 'date', v);
   return m[1];
+}
+
+// Some authors leave the template's "Choose from one of the following:" prompt in place.
+// Keep a real answer that follows it. If the whole list of choices was left in, there is no answer.
+const PROMPT = /^Choose from one of the following:[ \t]*(.*)$/gim;
+export function dropTemplatePrompt(text, whenUnanswered = '') {
+  return String(text ?? '').replace(PROMPT, (_, rest) =>
+    (/^prevention, treatment, diagnosis, prognosis/i.test(rest) || !rest.trim() ? whenUnanswered : rest));
 }
 
 // Reproduces the archive's frontmatter: key order + which fields are quoted. No blank line
@@ -43,13 +51,13 @@ export function serializeCommentary(row) {
     `title: ${q(row.title)}`,
     `slug: ${q(row.slug)}`,
     `publish_date: ${dateOnly(row.publish_date)}`,
-    `investigation: ${q(row.investigation)}`,
+    `investigation: ${q(dropTemplatePrompt(row.investigation))}`,
     `pmid: ${q(row.pmid)}`,
     `doi: ${q(row.doi)}`,
     `reviewer_email: ${q(row.reviewer_email)}`,
     `status: ${row.status}`,
   ].join('\n');
-  return `---\n${fm}\n---\n${row.body}`;
+  return `---\n${fm}\n---\n${dropTemplatePrompt(row.body, 'Not specified.')}`;
 }
 
 // Quoted month/question, unquoted status, the options list (all five keys each), optional
@@ -60,6 +68,7 @@ export function serializePoll(row) {
     `month: ${q(row.month)}`,
     `question: ${q(row.question)}`,
     `status: ${row.status}`,
+    ...(row.closes_on ? [`closes_on: ${q(dateOnly(row.closes_on))}`] : []),
     'options:',
   ];
   for (const o of row.options || []) {

@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import { DONATE_URL } from '../data/society';
 const path = Astro.url.pathname;
 const nav = [
   { href: '/about/', label: 'About', icon: 'info' },
@@ -21,8 +22,8 @@ const isCurrent = (href: string) =>
              alt="EBNEO, Evidence-Based Neonatology" />
       </a>
       <span class="spacer"></span>
-      <a class="support" href="https://www.paypal.com/donate/" rel="noopener">
-        <Icon name="heart" />Support Our Work</a>
+      {DONATE_URL && <a class="support" href={DONATE_URL} rel="noopener">
+        <Icon name="heart" />Support Our Work</a>}
     </div>
     <nav class="nav" aria-label="Primary">
       {nav.map((n) => (

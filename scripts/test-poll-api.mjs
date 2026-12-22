@@ -7,10 +7,11 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test';
 
 let calls;
 let status;
+let closes_on;
 globalThis.fetch = async (url) => {
   const path = new URL(url instanceof Request ? url.url : url).pathname;
   calls.push(path);
-  const body = path.endsWith('/polls') ? [{ status, options: [{}, {}] }]
+  const body = path.endsWith('/polls') ? [{ status, closes_on, options: [{}, {}] }]
     : path.endsWith('/poll_tallies') ? [{ tallies: { 0: 4 } }]
     : { 0: 5 };
   return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
@@ -27,7 +28,7 @@ const cast = (body, headers = {}) =>
   }));
 const wrote = () => calls.some((p) => p.endsWith('/cast_vote'));
 
-beforeEach(() => { calls = []; status = 'open'; });
+beforeEach(() => { calls = []; status = 'open'; closes_on = null; });
 
 test('a valid vote is counted once per browser', async () => {
   const res = await cast({ month: '2026-11', option: 1 });
@@ -62,6 +63,11 @@ test('bad votes are refused before the database is touched', async () => {
 
 test('closed polls and unknown options are refused', async () => {
   assert.equal((await cast({ month: '2026-11', option: 2 })).status, 400);
+  closes_on = '2020-01-31';
+  assert.equal((await cast({ month: '2026-11', option: 0 })).status, 409);
+  closes_on = '2999-01-31';
+  assert.equal((await cast({ month: '2026-11', option: 0 })).status, 200);
+  calls = [];
   status = 'closed';
   assert.equal((await cast({ month: '2026-11', option: 0 })).status, 409);
   assert.ok(!wrote());
