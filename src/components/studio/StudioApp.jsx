@@ -172,6 +172,15 @@ function Info({ text, tabIndex = 0 }) {
 // to wake/keep it alive before the pause window closes. (A GitHub Actions cron
 // also pings every 3 days — see .github/workflows/supabase-keepalive.yml — this
 // bar is the in-app, human-visible backstop.) No data is changed by a ping.
+// Matches the figures bucket limits (migration 0006); the server enforces them.
+const IMAGE_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/avif';
+const MAX_IMAGE_MB = 10;
+function imageProblem(file) {
+  if (!IMAGE_TYPES.split(',').includes(file.type)) return 'Please choose a PNG, JPEG, GIF, WebP or AVIF image.';
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) return `That image is over ${MAX_IMAGE_MB} MB. Please use a smaller one.`;
+  return null;
+}
+
 const DB_LAST_OK_KEY = 'ebneo_db_last_ok_v1';
 const DB_POLL_MS = 60000;   // re-check once a minute while Studio is open
 const DB_WARN_DAYS = 5;     // free tier pauses at 7 days idle; nudge before then
@@ -441,6 +450,8 @@ function Editor({ id, userId, onBack, onLeave }) {
 
   async function uploadFigure(file) {
     if (!file) return;
+    const problem = imageProblem(file);
+    if (problem) { setMsg({ kind: 'err', text: problem }); return; }
     setUploading(true); setMsg(null);
     const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
     const path = `${row.slug || 'unsorted'}/${Date.now()}-${safe}`;
@@ -592,7 +603,7 @@ function Editor({ id, userId, onBack, onLeave }) {
             <div className="st-toolbar" style={{ marginTop: '.6rem' }}>
               <label className="st-btn blue" style={{ margin: 0 }}>
                 {uploading ? 'Uploading…' : '＋ Upload figure'}
-                <input type="file" accept="image/*" style={{ display: 'none' }}
+                <input type="file" accept={IMAGE_TYPES} style={{ display: 'none' }}
                   onChange={(e) => { uploadFigure(e.target.files?.[0]); e.target.value = ''; }} disabled={uploading} />
               </label>
               <span className="st-help">Adds the image to the end of the text; move it where you need it.</span>
@@ -681,6 +692,8 @@ function RosterManager() {
 
   async function uploadPhoto(member, file) {
     if (!file) return;
+    const problem = imageProblem(file);
+    if (problem) { setMsg({ kind: 'err', text: problem }); return; }
     setUploadingId(member.id); setMsg(null);
     const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
     const path = `roster/${Date.now()}-${safe}`;
@@ -764,7 +777,7 @@ function RosterManager() {
                   <div className="st-toolbar" style={{ marginTop: '.4rem' }}>
                     <label className="st-btn blue" style={{ margin: 0 }}>
                       {uploadingId === m.id ? 'Uploading…' : '＋ Upload photo'}
-                      <input type="file" accept="image/*" style={{ display: 'none' }}
+                      <input type="file" accept={IMAGE_TYPES} style={{ display: 'none' }}
                         onChange={(e) => { uploadPhoto(m, e.target.files?.[0]); e.target.value = ''; }} disabled={uploadingId === m.id} />
                     </label>
                     <div className="st-spacer" />
