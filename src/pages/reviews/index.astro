@@ -107,8 +107,10 @@ const years = [...new Set(items.map((i) => i.year).filter(Boolean))].sort((a, b)
     }
 
     let pagefind = null;
+    let latest = 0; // a slow earlier search must not overwrite a newer one
 
     async function search() {
+      const run = ++latest;
       const term = q.value.trim();
       const fi = inv.value, fy = yr.value;
 
@@ -132,6 +134,7 @@ const years = [...new Set(items.map((i) => i.year).filter(Boolean))].sort((a, b)
 
       const r = await pagefind.search(term || null, opts);
       const data = await Promise.all(r.results.map((x) => x.data()));
+      if (run !== latest) return;
 
       list.hidden = true;
       results.hidden = false;
