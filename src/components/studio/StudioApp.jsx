@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { webUrl } from '../../lib/safeOutput.mjs';
 import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.js';
 
 const SECTIONS = [
@@ -22,6 +23,9 @@ const INVESTIGATION_SUGGESTIONS = [
   'Treatment', 'Prevention', 'Prognosis', 'Diagnosis', 'Systematic review',
   'Quality improvement', 'Clinical prediction guides',
 ];
+
+// Match the public site (astro.config.mjs): indented text is never a code block.
+marked.use({ tokenizer: { code() { return undefined; } } });
 
 function slugify(s) {
   return (s || '')
@@ -869,12 +873,13 @@ function PollManager() {
     const e = editing;
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.month)) { setMsg({ kind: 'err', text: 'Month must look like 2026-11 (valid month 01–12).' }); return; }
     if (e.options.some((o) => !o.title.trim())) { setMsg({ kind: 'err', text: 'Every candidate study needs a title.' }); return; }
+    if (e.options.some((o) => o.url?.trim() && !webUrl(o.url))) { setMsg({ kind: 'err', text: 'Study links must be full web addresses starting with https://' }); return; }
     setBusy(true); setMsg(null);
     const payload = {
       month: e.month.trim(), question: e.question || EMPTY_POLL.question, status: e.status,
       options: e.options.map((o) => ({
         title: o.title.trim(), authors: o.authors || '', journal: o.journal || '',
-        date: o.date || '', url: o.url || '',
+        date: o.date || '', url: (o.url || '').trim(),
       })),
       results: e.status === 'closed' && e.results && Object.keys(e.results).length ? e.results : null,
       body: e.body || '',

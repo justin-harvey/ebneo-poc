@@ -23,6 +23,7 @@ import { createClient } from '@supabase/supabase-js';
 import { readdir, readFile, writeFile, unlink, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commentaryFile, serializeCommentary } from './lib/serialize.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUT = join(__dirname, '..', 'src', 'content', 'commentaries');
@@ -36,39 +37,6 @@ const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error('Missing env: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.');
   process.exit(1);
-}
-
-// Double-quote a string field exactly as the archive does. The current data has
-// no embedded quotes/backslashes; escaping is defensive and only fires if future
-// content introduces them (so it never perturbs the byte-identical case).
-function q(v) {
-  return '"' + String(v ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-}
-
-// Format a Postgres date (YYYY-MM-DD or ISO) to the unquoted YYYY-MM-DD used in
-// the frontmatter. Null/empty -> empty (unquoted), matching how a dateless row
-// would serialize; the current archive has a date on every row.
-function dateOnly(v) {
-  if (!v) return '';
-  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : String(v);
-}
-
-// Reproduce the archive's exact frontmatter: key order + which fields are quoted.
-// No blank line between the closing --- and the body; body already carries its
-// own trailing newline. See scripts notes / SUPABASE-SETUP.md.
-function serialize(row) {
-  const fm = [
-    `title: ${q(row.title)}`,
-    `slug: ${q(row.slug)}`,
-    `publish_date: ${dateOnly(row.publish_date)}`,
-    `investigation: ${q(row.investigation)}`,
-    `pmid: ${q(row.pmid)}`,
-    `doi: ${q(row.doi)}`,
-    `reviewer_email: ${q(row.reviewer_email)}`,
-    `status: ${row.status}`,
-  ].join('\n');
-  return `---\n${fm}\n---\n${row.body}`;
 }
 
 async function main() {
@@ -95,13 +63,16 @@ async function main() {
     process.exit(1);
   }
 
+  // Serialize everything first, so a bad row stops the build before any file changes.
+  const files = rows.map((r) => [commentaryFile(r), serializeCommentary(r)]);
+
   await mkdir(OUT_DIR, { recursive: true });
 
   // Keep the output dir an exact mirror of published rows: remove .md files that
   // no longer correspond to a published commentary (e.g. unpublished/renamed).
   if (!NO_CLEAN) {
     const existing = (await readdir(OUT_DIR)).filter((f) => f.endsWith('.md'));
-    const keep = new Set(rows.map((r) => `${r.slug}.md`));
+    const keep = new Set(files.map(([name]) => name));
     for (const f of existing) {
       if (!keep.has(f)) {
         await unlink(join(OUT_DIR, f));
@@ -110,8 +81,8 @@ async function main() {
     }
   }
 
-  for (const row of rows) {
-    await writeFile(join(OUT_DIR, `${row.slug}.md`), serialize(row), 'utf8');
+  for (const [name, text] of files) {
+    await writeFile(join(OUT_DIR, name), text, 'utf8');
   }
 
   console.log(`Materialized ${rows.length} published commentaries -> ${OUT_DIR}`);

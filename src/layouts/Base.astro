@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { jsonForScript } from '../lib/safeOutput.mjs';
 const { title, description, ogType = 'website' } = Astro.props;
 const fullTitle = title ? `${title} · EBNEO` : 'EBNEO · Evidence-Based Neonatology';
 const desc = description ??
@@ -80,7 +81,7 @@ const jsonLd = {
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content={ogImage} />
   <link rel="alternate" type="application/rss+xml" title="EBNEO commentaries" href="/rss.xml" />
-  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} is:inline />
+  <script type="application/ld+json" set:html={jsonForScript(jsonLd)} is:inline />
   <slot name="head" />
 </head>
 <body>

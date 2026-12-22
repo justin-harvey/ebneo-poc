@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { getCollection } from 'astro:content';
+import { webUrl } from '../lib/safeOutput.mjs';
 
 // Newest-first. The open ballot is the newest poll flagged `open`; everything else archives.
 const polls = (await getCollection('polls')).sort((a, b) =>
@@ -46,8 +47,8 @@ function freeze(p: (typeof polls)[number]) {
                           {[o.authors, o.journal, o.date].filter(Boolean).join(' · ')}
                         </span>
                       )}
-                      {o.url && (
-                        <a class="opt-link" href={o.url} target="_blank" rel="noopener">
+                      {webUrl(o.url) && (
+                        <a class="opt-link" href={webUrl(o.url)} target="_blank" rel="noopener">
                           Read the study <Icon name="arrow" />
                         </a>
                       )}
@@ -100,7 +101,7 @@ function freeze(p: (typeof polls)[number]) {
                   <li class="opt done" data-i={i}>
                     <span class="opt-body">
                       <span class="opt-title">
-                        {o.url ? <a href={o.url} target="_blank" rel="noopener">{o.title}</a> : o.title}
+                        {webUrl(o.url) ? <a href={webUrl(o.url)} target="_blank" rel="noopener">{o.title}</a> : o.title}
                       </span>
                       {(o.authors || o.journal || o.date) && (
                         <span class="opt-meta">

@@ -1,5 +1,14 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
+
+// Reviews never contain code, but pasted lists and references are often indented, which
+// markdown would otherwise turn into code blocks.
+function noIndentedCode() {
+  const data = this.data();
+  (data.micromarkExtensions ??= []).push({ disable: { null: ['codeIndented'] } });
+}
 
 // Static output — deploys to Netlify as plain files (publish: dist).
 // Sitemap is self-generated at src/pages/sitemap.xml.ts (the @astrojs/sitemap
@@ -13,5 +22,12 @@ export default defineConfig({
   site: 'https://ebneo.org',
   output: 'static',
   build: { format: 'directory' }, // /slug/ URLs, matching current WordPress paths
+  // Markdown comes from the CMS: parse any inline HTML, then keep only the standard safe
+  // allow-list (formatting, tables, links, images). Order matters.
+  markdown: {
+    syntaxHighlight: false,
+    remarkPlugins: [noIndentedCode],
+    rehypePlugins: [rehypeRaw, rehypeSanitize],
+  },
   integrations: [react()],
 });
