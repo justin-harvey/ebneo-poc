@@ -8,7 +8,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "22.24.0" # Astro 7 needs 22.23.4+
   # Secrets scanning: the Supabase anon key and project URL are PUBLIC by design and
   # are intentionally inlined into the /studio client bundle (RLS is the boundary).
   # Whitelist only those public values. SUPABASE_SERVICE_ROLE_KEY is deliberately NOT

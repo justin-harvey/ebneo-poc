@@ -53,7 +53,7 @@ layers keep it awake:
 ## Tech stack
 
 Astro · React (Studio admin) · Supabase (Postgres + Auth + Storage, RLS-gated) · Pagefind
-full-text search · Netlify (hosting + build hooks). Node 22+.
+full-text search · Netlify (hosting + build hooks). Node 22.23.4+.
 
 ## Local development
 

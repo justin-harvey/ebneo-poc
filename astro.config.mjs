@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
@@ -22,12 +23,17 @@ export default defineConfig({
   site: 'https://ebneo.org',
   output: 'static',
   build: { format: 'directory' }, // /slug/ URLs, matching current WordPress paths
+  compressHTML: true, // keep the spaces between inline elements (Astro 7 strips them by default)
   // Markdown comes from the CMS: parse any inline HTML, then keep only the standard safe
   // allow-list (formatting, tables, links, images). Order matters.
   markdown: {
     syntaxHighlight: false,
-    remarkPlugins: [noIndentedCode],
-    rehypePlugins: [rehypeRaw, rehypeSanitize],
+    processor: unified({
+      remarkPlugins: [noIndentedCode],
+      rehypePlugins: [rehypeRaw, rehypeSanitize],
+    }),
   },
   integrations: [react()],
+  // Keep the CSS prefixes older hospital browsers need (Astro 7 targets only the newest by default).
+  vite: { build: { cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14', 'ios14'] } },
 });

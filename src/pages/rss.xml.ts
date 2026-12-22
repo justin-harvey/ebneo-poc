@@ -16,7 +16,7 @@ export async function GET(context: APIContext) {
     .filter((c) => c.data.status !== 'draft')
     .map((c) => ({
       title: c.data.title,
-      link: `${site}/${c.slug}/`,
+      link: `${site}/${c.id}/`,
       date: c.data.publish_date ? new Date(c.data.publish_date) : null,
       sort: c.data.publish_date ? +new Date(c.data.publish_date) : 0,
     }))

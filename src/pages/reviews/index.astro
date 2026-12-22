@@ -8,7 +8,7 @@ const all = (await getCollection('commentaries')).filter((c) => c.data.status !=
 const items = all
   .map((c) => ({
     title: c.data.title,
-    slug: c.slug,
+    slug: c.id,
     investigation: (c.data.investigation || '').trim(),
     year: c.data.publish_date ? new Date(c.data.publish_date).getUTCFullYear() : null,
     date: c.data.publish_date ? +new Date(c.data.publish_date) : 0,

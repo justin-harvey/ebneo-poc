@@ -13,7 +13,7 @@ const total = commentaries.length;
 const latest = commentaries
   .map((c) => ({
     title: c.data.title,
-    slug: c.slug,
+    slug: c.id,
     investigation: (c.data.investigation || '').trim(),
     year: c.data.publish_date ? new Date(c.data.publish_date).getUTCFullYear() : null,
     date: c.data.publish_date ? +new Date(c.data.publish_date) : 0,

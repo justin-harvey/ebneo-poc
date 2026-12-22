@@ -5,7 +5,7 @@ Ops reference for the static Astro site deployed on Netlify. Day-to-day editing 
 
 ## At a glance
 - **Repo:** `justin-harvey/ebneo-poc` (`main`). Netlify builds `main` on every push.
-- **Build:** `npm run build` → `astro build && pagefind --site dist`; publish dir `dist`; Node 22
+- **Build:** `npm run build` → `astro build --force && pagefind --site dist` (`--force` = never reuse cached page content); publish dir `dist`; Node 22.24.0 (Astro 7 needs 22.23.4+)
   (all pinned in `netlify.toml`).
 - **Hosting:** Netlify (CDN + Functions). Auth + content live in **Supabase** (see `SUPABASE-SETUP.md`).
 - **Source of truth:** **Supabase.** Commentaries, the Board/Founders rosters, and the monthly polls

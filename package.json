@@ -6,15 +6,16 @@
   "scripts": {
     "dev": "astro dev",
     "materialize": "node scripts/materialize-commentaries.mjs && node scripts/materialize-rosters.mjs && node scripts/materialize-polls.mjs",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build --force && pagefind --site dist",
     "test": "node --test scripts/test-safe-output.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^3.6.3",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/react": "^7.1.11",
     "@supabase/supabase-js": "^2.118.0",
-    "astro": "^4.15.0",
+    "astro": "^7.5.3",
     "dompurify": "^3.5.1",
     "gray-matter": "^4.0.3",
     "marked": "^18.1.3",
@@ -26,6 +27,6 @@
   "devDependencies": {
     "@pagefind/linux-x64": "^1.5.2",
     "pagefind": "^1.5.2",
-    "parse5": "^7.3.0"
+    "parse5": "^8.1.1"
   }
 }

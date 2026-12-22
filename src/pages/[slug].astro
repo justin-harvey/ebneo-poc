@@ -1,17 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import { commentaryMeta } from '../lib/commentaryMeta.mjs';
 import { jsonForScript } from '../lib/safeOutput.mjs';
 
 export async function getStaticPaths() {
   const items = (await getCollection('commentaries')).filter((c) => c.data.status !== 'draft');
-  return items.map((entry) => ({ params: { slug: entry.slug }, props: { entry } }));
+  return items.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
 const { entry } = Astro.props;
-const { Content } = await entry.render();
+const { Content } = await render(entry);
 const d = entry.data;
 const dateObj = d.publish_date ? new Date(d.publish_date) : null;
 const date = dateObj

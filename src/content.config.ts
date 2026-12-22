@@ -1,9 +1,19 @@
-import { defineCollection, z } from 'astro:content';
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+
+// Entry id = file name = public URL slug. Set explicitly so URLs never depend on slugify rules.
+const markdownIn = (dir: string) =>
+  glob({
+    pattern: '**/*.md',
+    base: `./src/content/${dir}`,
+    generateId: ({ entry }) => entry.replace(/\.md$/, ''),
+  });
 
 // Mirrors the Sveltia CMS `commentaries` schema in FEASIBILITY.md §4.
 // Front-matter is produced by prototype_parse.py (M3 migration).
 const commentaries = defineCollection({
-  type: 'content',
+  loader: markdownIn('commentaries'),
   schema: z.object({
     title: z.string(),
     publish_date: z.coerce.date().nullable().optional(),
@@ -18,7 +28,7 @@ const commentaries = defineCollection({
 // Mirrors the Sveltia CMS `polls` schema in FEASIBILITY.md §4 (M4b voting module).
 // One file per monthly ballot; the live tally lives in Netlify Blobs, keyed by `month`.
 const polls = defineCollection({
-  type: 'content',
+  loader: markdownIn('polls'),
   schema: z.object({
     month: z.string(), // "2026-11" — the ballot's key; drives "poll of the month"
     question: z
@@ -39,7 +49,7 @@ const polls = defineCollection({
       .min(2),
     // Optional frozen final tallies (index -> votes). When set on a closed poll the
     // archive renders the result bars statically; otherwise they load from /api/results.
-    results: z.record(z.number()).optional(),
+    results: z.record(z.string(), z.number()).optional(),
   }),
 });
 

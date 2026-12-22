@@ -47,7 +47,7 @@ export function studyIdentifiers(data, body) {
 export function commentaryMeta({ entry, siteUrl }) {
   const d = entry.data;
   const body = entry.body ?? '';
-  const url = `${siteUrl}/${entry.slug}/`;
+  const url = `${siteUrl}/${entry.id}/`;
   const title = d.title;
   const date = d.publish_date ? new Date(d.publish_date) : null;
   const iso = date ? date.toISOString().slice(0, 10) : null;

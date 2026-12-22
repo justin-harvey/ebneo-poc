@@ -32,7 +32,7 @@ export async function GET(context: APIContext) {
   const urls: { loc: string; lastmod?: string }[] = [
     ...staticPaths.map((p) => ({ loc: site + p })),
     ...commentaries.map((c) => ({
-      loc: `${site}/${c.slug}/`,
+      loc: `${site}/${c.id}/`,
       lastmod: c.data.publish_date
         ? new Date(c.data.publish_date).toISOString().slice(0, 10)
         : undefined,

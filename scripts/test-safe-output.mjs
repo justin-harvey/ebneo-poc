@@ -3,7 +3,7 @@
 //   KEEP=1 npm test   keeps the temporary build for inspection
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -90,7 +90,11 @@ before(() => {
   for (const f of ['src', 'public', 'astro.config.mjs', 'package.json']) {
     cpSync(join(ROOT, f), join(dir, f), { recursive: true });
   }
-  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+  // Link packages one by one so the build caches (.astro, .vite) stay out of the real node_modules.
+  mkdirSync(join(dir, 'node_modules'));
+  for (const f of readdirSync(join(ROOT, 'node_modules'))) {
+    if (!['.astro', '.vite'].includes(f)) symlinkSync(join(ROOT, 'node_modules', f), join(dir, 'node_modules', f));
+  }
   writeFileSync(join(dir, 'src/content/commentaries', commentaryFile(commentary)), serializeCommentary(commentary));
   writeFileSync(join(dir, 'src/content/polls', pollFile(poll)), serializePoll(poll));
   execFileSync('npm', ['run', 'build'], {
