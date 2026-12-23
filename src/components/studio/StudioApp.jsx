@@ -15,6 +15,7 @@ import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.j
 import { BRAND_BLUE, BRAND_GREEN, confirmLeave, dirtyViews, Field, Info, snap, useUnsavedGuard } from './ui.jsx';
 import VoteManager from './VoteManager.jsx';
 import PeopleManager from './PeopleManager.jsx';
+import PagesManager from './PagesManager.jsx';
 
 const SECTIONS = [
   'Citation', 'Reviewed By', 'Investigation', 'Question', 'Methods',
@@ -688,8 +689,8 @@ const TOUR_STEPS = [
   },
   {
     tab: 'commentaries', target: '[data-tour="tabs"]',
-    title: 'Four sections',
-    body: 'Everything lives under these four tabs: Commentaries (the article summaries), People (who is shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
+    title: 'Five sections',
+    body: 'Everything lives under these five tabs: Commentaries (the article summaries), Pages (the website’s own text), People (who is shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
   },
   {
     tab: 'commentaries', target: '[data-tour="new-commentary"]',
@@ -700,6 +701,11 @@ const TOUR_STEPS = [
     tab: 'commentaries', target: '[data-tour="deploy"]',
     title: 'Publishing goes live on its own',
     body: 'When a commentary is ready, open it and click “Publish”. The live site rebuilds automatically and your page appears in a minute or two — you don’t touch any code. If you ever want to force a refresh, “↻ Deploy site now” does it.',
+  },
+  {
+    tab: 'pages', target: '[data-tour="pages"]',
+    title: 'The website’s own text',
+    body: 'Choose a page, change the wording, check the preview, and click Save. You can’t break the layout, and “Use the original wording” brings back the text the site started with.',
   },
   {
     tab: 'people', target: '[data-tour="people"]',
@@ -812,7 +818,7 @@ function Tour({ steps, step, onNext, onPrev, onClose, goTo }) {
 export default function StudioApp() {
   const [session, setSession] = useState(undefined); // undefined=loading
   const [editor, setEditor] = useState(undefined);   // undefined=unknown, null=not-editor, {role}
-  const [tab, setTab] = useState('commentaries');    // commentaries | people | polls | comments
+  const [tab, setTab] = useState('commentaries');    // commentaries | pages | people | polls | comments
   const [waiting, setWaiting] = useState(0);         // comments awaiting approval
   const [view, setView] = useState({ name: 'list' });
   const [tour, setTour] = useState(null);            // null=closed, else { steps, i }
@@ -901,6 +907,7 @@ export default function StudioApp() {
         <div className="st-tabs" data-tour="tabs">
           {[
             { id: 'commentaries', label: 'Commentaries', tip: 'The article summaries. Create, edit, and publish commentaries here.' },
+            { id: 'pages', label: 'Pages', tip: 'The website’s own text, page by page: Home, About, For authors and so on.' },
             { id: 'people', label: 'People', tip: 'The people shown on the Team page (/team), in groups you can name and reorder.' },
             { id: 'polls', label: 'Votes', tip: 'The monthly study vote. Prepare next month’s ballot here and it opens by itself.' },
             { id: 'comments', label: waiting ? `Comments (${waiting})` : 'Comments', tip: 'Comments from readers. Nothing appears on the site until you approve it.' },
@@ -935,6 +942,7 @@ export default function StudioApp() {
           <Editor id={view.id} userId={session.user.id} onBack={() => setView({ name: 'list' })}
             onLeave={() => { if (confirmLeave()) setView({ name: 'list' }); }} />
         )}
+        {tab === 'pages' && <PagesManager />}
         {tab === 'people' && <PeopleManager />}
         {tab === 'polls' && <VoteManager />}
         {tab === 'comments' && <CommentManager onChange={countWaiting} />}

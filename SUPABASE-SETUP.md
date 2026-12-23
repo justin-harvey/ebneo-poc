@@ -254,6 +254,10 @@ The live `2026-11` test votes in Blobs are not migrated (they get wiped at launc
 copies the lists from `roster_members`, which stays as a backup that nothing reads. `etl-import-rosters.mjs`,
 `board.json` and `founders.json` are gone. Apply `0009` before deploying the code, or the build stops.
 
+**Page text (migration `0010`, 2026-12-22):** `site_content` rows `page-*` hold only the fields editors changed. The fields and
+original wording are in `src/data/pageText.mjs`; `materialize-pages.mjs` writes the changes to `src/data/pages.json`. The build
+stops if a page has no row, so a page added to `pageText.mjs` needs a row in a new migration, applied first.
+
 ## 11. What's next
 
 - **S7 (in progress):**

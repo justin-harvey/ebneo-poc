@@ -1,12 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import { pageText } from '../data/pageContent';
 import { SOCIAL } from '../data/society';
+const t = pageText('contact');
 ---
 <Base title="Contact" description="Questions, partnerships, or press, contact EBNEO.">
   <section class="panel">
-    <h1 class="section" style="margin-top:8px"><Icon name="mail" />Contact</h1>
-    <p class="section-sub">Questions, partnerships, or press, we'd love to hear from you.</p>
+    <h1 class="section" style="margin-top:8px"><Icon name="mail" />{t.heading}</h1>
+    {t.subheading && <p class="section-sub">{t.subheading}</p>}
     <div class="split">
       <!-- Netlify Forms: data-netlify wires this to the dashboard with zero backend (M5). -->
       <form class="box" name="contact" method="POST" data-netlify="true"
@@ -22,15 +24,14 @@ import { SOCIAL } from '../data/society';
         <button class="btn" type="submit">Send message</button>
       </form>
       <div class="box">
-        <h2>Stay connected</h2>
-        <p>EBNEO is a registered non-profit organisation in Sweden.<br />
-          Org. number: <strong>802493-2538</strong></p>
+        <h2>{t.boxHeading}</h2>
+        <div set:html={t.society} />
         <ul class="social-list">
           {SOCIAL.map((s) => (
             <li><a href={s.href} rel="noopener"><Icon name={s.icon} /> EBNEO on {s.name}</a></li>
           ))}
         </ul>
-        <p>Subscribe to the newsletter for new commentaries and voting announcements.</p>
+        {t.newsletter && <div set:html={t.newsletter} />}
       </div>
     </div>
   </section>

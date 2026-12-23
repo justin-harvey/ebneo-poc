@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import { pageText } from '../data/pageContent';
 import { getCollection } from 'astro:content';
 import { studyUrl } from '../lib/safeOutput.mjs';
 
@@ -17,6 +18,7 @@ const archive = polls.filter((p) => p !== openPoll && !EXAMPLE_MONTHS.includes(p
 const monthName = (m: string) =>
   new Date(`${m}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const closes = openPoll?.data.closes_on;
+const t = pageText('vote');
 
 // Shape a closed poll's frozen tallies (frontmatter `results`) into static bars.
 function freeze(p: (typeof polls)[number]) {
@@ -32,8 +34,8 @@ function freeze(p: (typeof polls)[number]) {
 ---
 <Base title="Vote" description="The EBNEO community selects the neonatal research that matters most.">
   <section class="panel">
-    <h1 class="section" style="margin-top:8px"><Icon name="award" />Cast Your Vote</h1>
-    <p class="section-sub">The EBNEO community selects the neonatal research that matters most.</p>
+    <h1 class="section" style="margin-top:8px"><Icon name="award" />{t.heading}</h1>
+    <div class="section-sub" set:html={t.intro} />
 
     <div class="split">
       <div class="box">
@@ -75,8 +77,7 @@ function freeze(p: (typeof polls)[number]) {
           </>
         ) : (
           <>
-            <p>Each month the community reviews standout neonatal publications and votes for the
-              study with the greatest potential to change practice.</p>
+            <div set:html={t.closed} />
             <p style="color:var(--ink-soft);font-size:.9rem">No poll is open right now, the next
               Article of the Month ballot opens soon.{archive.length > 0 && ' Past results are below.'}</p>
           </>
@@ -85,8 +86,7 @@ function freeze(p: (typeof polls)[number]) {
 
       <div class="box">
         <h2>Article of the Year</h2>
-        <p>Monthly winners advance to the annual ballot, where members choose the single most
-          impactful neonatal study of the year.</p>
+        <div set:html={t.year} />
         <a class="btn" href="/impact/"><Icon name="award2" /> See Article of the Year</a>
       </div>
     </div>

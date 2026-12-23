@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
+import { pageText } from '../../data/pageContent';
 import ReviewCard from '../../components/ReviewCard.astro';
 import { getCollection } from 'astro:content';
 
@@ -17,13 +18,13 @@ const items = all
 
 const investigations = [...new Set(items.map((i) => i.investigation).filter(Boolean))].sort();
 const years = [...new Set(items.map((i) => i.year).filter(Boolean))].sort((a, b) => b! - a!);
+const t = pageText('reviews', { count: items.length });
 ---
 <Base title="Reviews & Commentaries"
       description="Searchable archive of EBNEO's structured critical appraisals of recent, high-impact neonatal trials.">
   <section class="panel">
-    <h1 class="section" style="margin-top:8px"><Icon name="file" />Reviews &amp; Commentaries</h1>
-    <p class="section-sub">Structured critical appraisals of recent, high-impact neonatal trials.
-      Search and filter {items.length} commentaries.</p>
+    <h1 class="section" style="margin-top:8px"><Icon name="file" />{t.heading}</h1>
+    <div class="section-sub" set:html={t.intro} />
 
     <form class="filters" id="filters" role="search" action="/reviews/" method="get">
       <div class="f grow">

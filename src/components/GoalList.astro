@@ -1,0 +1,10 @@
+---
+import Icon from './Icon.astro';
+const { goals } = Astro.props;
+const ICONS = ['globe', 'search', 'activity', 'check'];
+---
+<div class="grid goals">
+  {goals.map((g: string, i: number) => (
+    <div class="goal"><Icon name={ICONS[i % ICONS.length]} /><p>{g}</p></div>
+  ))}
+</div>

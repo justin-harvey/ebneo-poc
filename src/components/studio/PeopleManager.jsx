@@ -1,7 +1,7 @@
 // Studio > People: who is on the Team page, in groups editors can name and order.
 // Everything is one document (site_content 'people', migration 0009), saved in one go.
 import React, { useEffect, useId, useState } from 'react';
-import { supabase } from './supabaseClient.js';
+import { loadContent, saveContent } from './siteContent.js';
 import { cleanPeople, peopleProblem } from '../../lib/people.mjs';
 import { confirmLeave, Field, snap, useUnsavedGuard } from './ui.jsx';
 
@@ -44,12 +44,7 @@ export default function PeopleManager() {
     setSaved({ snap: snap(g), updated_at: row.updated_at });
   }
 
-  async function load() {
-    const { data, error } = await supabase.from('site_content')
-      .select('content,updated_at').eq('key', 'people').maybeSingle();
-    if (error || !data) { setErr(error?.message || 'The list of people could not be found.'); return; }
-    show(data);
-  }
+  const load = () => loadContent('people').then(show, (e) => setErr(e.message));
   useEffect(() => { load(); }, []);
 
   const setGroup = (id, change) => setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, ...change(g) } : g)));
@@ -78,19 +73,13 @@ export default function PeopleManager() {
     const problem = peopleProblem({ groups });
     if (problem) { setMsg({ kind: 'err', text: problem }); return; }
     setSaving(true); setMsg(null);
-    // Matching updated_at stops this from overwriting a newer save by somebody else.
-    const { data, error } = await supabase.from('site_content')
-      .update({ content: cleanPeople({ groups }) })
-      .eq('key', 'people').eq('updated_at', saved.updated_at)
-      .select('content,updated_at').maybeSingle();
-    setSaving(false);
-    if (error) { setMsg({ kind: 'err', text: `Not saved: ${error.message}` }); return; }
-    if (!data) {
-      setMsg({ kind: 'err', text: 'Not saved: someone else has changed this page since you opened it. Note your changes, click “Undo my changes” to load the latest version, then make them again.' });
-      return;
+    try {
+      show(await saveContent('people', cleanPeople({ groups }), saved.updated_at));
+      setMsg({ kind: 'ok', text: 'Saved. The Team page updates in a minute or two.' });
+    } catch (e) {
+      setMsg({ kind: 'err', text: e.message });
     }
-    show(data);
-    setMsg({ kind: 'ok', text: 'Saved. The Team page updates in a minute or two.' });
+    setSaving(false);
   }
 
   async function undo() {

@@ -83,7 +83,7 @@ h1.section .icon,h2.section .icon{color:var(--teal);margin-right:.4em;width:.9em
   color:var(--teal-bright);opacity:.16;pointer-events:none}
 .hero > *{position:relative}
 .hero h1{font-size:clamp(1.7rem,3.4vw,2.6rem)}
-.hero p.lede{font-size:1.15rem;color:var(--ink-soft);max-width:64ch}
+.hero .lede{font-size:1.15rem;color:var(--ink-soft);max-width:64ch}
 .badge{display:inline-block;background:#fff;border:1px solid var(--line);color:var(--teal-dark);
   font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
   padding:.35rem .7rem;border-radius:999px;margin-bottom:14px}
@@ -95,6 +95,9 @@ h1.section .icon,h2.section .icon{color:var(--teal);margin-right:.4em;width:.9em
 
 h1.section,h2.section{font-size:1.5rem;margin:52px 0 6px;display:flex;align-items:center}
 .section-sub{color:var(--ink-soft);margin:0 0 22px}
+/* Text from Studio's Pages tab arrives as one or more paragraphs. */
+.section-sub p,.prose>:last-child{margin-bottom:0}
+.section-sub p:first-child{margin-top:0}
 
 /* ---------- Grids / cards ---------- */
 .grid{display:grid;gap:16px}

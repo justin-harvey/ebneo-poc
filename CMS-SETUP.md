@@ -69,6 +69,20 @@ rebuild covers everything saved up to that point.
 
 ---
 
+## The website's own text
+
+The wording of Home, About, Team, Reviews, Vote, Article of the Year, the author pages, Contact, and the bottom of every
+page is edited under the **Pages** tab. Reviews, people, votes and comments have their own tabs.
+
+1. Choose the page. **Shared text** holds wording that appears on more than one page.
+2. Change the text. The buttons add bold, links, lists and headings, and the **Preview** shows the result.
+3. Click **Save**. The website updates in a minute or two.
+
+- **Use the original wording** brings back the text the site started with, for that field.
+- An empty line starts a new paragraph. A link on its own line becomes a button.
+- `{count}` is replaced by the number of reviews, so leave it as it is.
+- Menus, button labels and the design are fixed.
+
 ## The people on the Team page
 
 Edited under the **People** tab. People are shown in groups, such as the Executive Board.

@@ -5,9 +5,9 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "materialize": "node scripts/materialize-commentaries.mjs && node scripts/materialize-people.mjs && node scripts/materialize-polls.mjs",
+    "materialize": "node scripts/materialize-commentaries.mjs && node scripts/materialize-people.mjs && node scripts/materialize-pages.mjs && node scripts/materialize-polls.mjs",
     "build": "astro build --force && pagefind --site dist",
-    "test": "node --test scripts/test-safe-output.mjs scripts/test-poll-api.mjs scripts/test-comments-api.mjs scripts/test-pubmed.mjs scripts/test-people.mjs",
+    "test": "node --test scripts/test-safe-output.mjs scripts/test-poll-api.mjs scripts/test-comments-api.mjs scripts/test-pubmed.mjs scripts/test-people.mjs scripts/test-pages.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
