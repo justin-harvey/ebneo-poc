@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PAGES } from '../src/data/pageText.mjs';
 import { dbKey, pageChanges, pageContent, pageValues, renderText, safeHref } from '../src/lib/pages.mjs';
 
-test('every page has a database row in the migration, and field names are unique', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/0010_page_text.sql', import.meta.url), 'utf8');
+test('every page has a database row in a migration, and field names are unique', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const sql = readdirSync(dir).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   for (const p of PAGES) {
-    assert.ok(sql.includes(`'${p.key}'`), p.key);
+    assert.ok(sql.includes(`'${p.key}'`) || sql.includes(`'${dbKey(p.key)}'`), p.key);
     assert.match(dbKey(p.key), /^[a-z0-9-]{1,40}$/);
     assert.equal(new Set(p.fields.map((f) => f.name)).size, p.fields.length);
     assert.deepEqual(pageChanges(p.key, pageValues(p.key, {})), {}, `${p.key}: original wording is already tidy`);

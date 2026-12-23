@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { loadContent, saveContent } from './siteContent.js';
 import { cleanPeople, peopleProblem } from '../../lib/people.mjs';
-import { confirmLeave, Field, snap, useUnsavedGuard } from './ui.jsx';
+import { confirmLeave, Field, SaveBar, snap, useUnsavedGuard } from './ui.jsx';
 
 let nextId = 0;
 const withId = (o) => ({ ...o, id: ++nextId }); // for React only; cleanPeople drops it
@@ -97,19 +97,10 @@ export default function PeopleManager() {
         <b>These are the people shown on the Team page (/team).</b> They appear in the groups below, in this order.
         A group with nobody in it stays hidden on the website.
       </div>
-      <div className="st-card st-savebar" data-tour="people-save">
-        <div className="st-toolbar">
-          <button className="st-btn primary" onClick={save} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
-          <button className="st-btn" onClick={undo} disabled={!dirty || saving}>Undo my changes</button>
-          <span className="st-help" style={dirty ? { color: '#b45309', fontWeight: 600 } : undefined}>
-            {dirty ? 'Unsaved changes' : 'Everything is saved'}
-          </span>
-          <div className="st-spacer" />
-          <button className="st-btn" disabled={saving}
-            onClick={() => setGroups((gs) => [...gs, withId({ name: '', members: [] })])}>+ Add group</button>
-        </div>
-        <div role="status">{msg && <div className={`st-note ${msg.kind}`} style={{ marginBottom: 0 }}>{msg.text}</div>}</div>
-      </div>
+      <SaveBar dirty={dirty} saving={saving} onSave={save} onUndo={undo} msg={msg} data-tour="people-save">
+        <button className="st-btn" disabled={saving}
+          onClick={() => setGroups((gs) => [...gs, withId({ name: '', members: [] })])}>+ Add group</button>
+      </SaveBar>
       <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
         {groups.map((g, gi) => (
           <section key={g.id} className="st-card" aria-label={g.name || 'New group'}>

@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { DONATE_URL, SOCIAL } from '../data/society';
+import { months } from '../data/articles.json';
 import { pageText } from '../data/pageContent';
 const t = pageText('shared');
 const year = new Date().getFullYear();
@@ -20,6 +21,7 @@ const year = new Date().getFullYear();
         <a href="/about/">About</a>
         <a href="/team/">Team</a>
         <a href="/reviews/">Reviews</a>
+        {months.length > 0 && <a href="/articles/">Articles</a>}
         <a href="/vote/">Vote</a>
         <a href="/impact/">Article of the Year</a>
         <a href="/authors/">For authors</a>

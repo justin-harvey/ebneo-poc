@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify';
 import { PAGES } from '../../data/pageText.mjs';
 import { dbKey, pageChanges, pageValues, renderText } from '../../lib/pages.mjs';
 import { loadContent, saveContent } from './siteContent.js';
-import { confirmLeave, Info, snap, useUnsavedGuard } from './ui.jsx';
+import { confirmLeave, Info, SaveBar, snap, useUnsavedGuard } from './ui.jsx';
 
 const FORMAT_HELP = 'Leave an empty line between paragraphs. A link on its own line, with empty lines around it, becomes a button.';
 
@@ -125,18 +125,9 @@ function PageEditor({ page }) {
 
   return (
     <div>
-      <div className="st-card st-savebar">
-        <div className="st-toolbar">
-          <button className="st-btn primary" onClick={save} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
-          <button className="st-btn" onClick={undo} disabled={!dirty || saving}>Undo my changes</button>
-          <span className="st-help" style={dirty ? { color: '#b45309', fontWeight: 600 } : undefined}>
-            {dirty ? 'Unsaved changes' : 'Everything is saved'}
-          </span>
-          <div className="st-spacer" />
-          <a className="st-link" href={page.path} target="_blank" rel="noopener">See the page</a>
-        </div>
-        <div role="status">{msg && <div className={`st-note ${msg.kind}`} style={{ marginBottom: 0 }}>{msg.text}</div>}</div>
-      </div>
+      <SaveBar dirty={dirty} saving={saving} onSave={save} onUndo={undo} msg={msg}>
+        <a className="st-link" href={page.path} target="_blank" rel="noopener">See the page</a>
+      </SaveBar>
       {page.note && <p className="st-help" style={{ margin: '0 0 1rem' }}>{page.note}</p>}
       <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
         {page.fields.map((f) => (

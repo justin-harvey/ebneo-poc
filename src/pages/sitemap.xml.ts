@@ -1,5 +1,6 @@
 import type { APIContext } from 'astro';
 import { getCollection } from 'astro:content';
+import { months } from '../data/articles.json';
 
 // Self-generated sitemap (static endpoint -> dist/sitemap.xml). Covers the static pages,
 // the preserved legacy video post, and every published commentary. /admin and the /api
@@ -12,6 +13,7 @@ export async function GET(context: APIContext) {
     '/about/',
     '/team/',
     '/reviews/',
+    ...(months.length ? ['/articles/'] : []),
     '/vote/',
     '/impact/',
     '/authors/',

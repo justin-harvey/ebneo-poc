@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { getCollection } from 'astro:content';
+import { pageText } from '../data/pageContent';
+import { months } from '../data/articles.json';
+import { reviewFinder } from '../lib/articles.mjs';
+import { studyIdentifiers } from '../lib/commentaryMeta.mjs';
+import { studyUrl } from '../lib/safeOutput.mjs';
+
+// The articles EBNEO posts each month, edited in Studio (Articles tab). Until there are some,
+// the page is left out of the menu, the sitemap and search engines.
+type Study = { title: string; authors: string; journal: string; date: string; url: string };
+type Month = { month: string; studies: Study[] };
+
+const t = pageText('articles');
+const reviewsOf = reviewFinder((await getCollection('commentaries'))
+  .filter((c) => c.data.status !== 'draft')
+  .map((c) => ({ slug: c.id, title: c.data.title, ...studyIdentifiers(c.data, c.body) })));
+
+const years = new Map<string, Month[]>();
+for (const m of months as Month[]) {
+  const y = m.month.slice(0, 4);
+  years.set(y, [...(years.get(y) ?? []), m]);
+}
+const monthName = (m: string) =>
+  new Date(`${m}-01`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+---
+<Base title="Monthly Articles" description="The neonatal research articles EBNEO has selected each month, by year and month.">
+  {months.length === 0 && <meta slot="head" name="robots" content="noindex" />}
+  <section class="panel">
+    <h1 class="section" style="margin-top:8px"><Icon name="activity" />{t.heading}</h1>
+    <div class="section-sub" set:html={t.intro} />
+    {months.length === 0 && <div class="box" set:html={t.empty} />}
+    {years.size > 1 && (
+      <nav class="years" aria-label="Years">
+        {[...years.keys()].map((y) => <a href={`#y${y}`}>{y}</a>)}
+      </nav>
+    )}
+    {[...years].map(([year, list]) => (
+      <Fragment>
+        <h2 class="section" id={`y${year}`}>{year}</h2>
+        {list.map((m) => (
+          <section class="box month" id={`m${m.month}`}>
+            <h3>{monthName(m.month)}<span class="sr-only"> {year}</span></h3>
+            <ul>
+              {m.studies.map((s) => (
+                <li>
+                  {studyUrl(s.url) ? <a href={studyUrl(s.url)} rel="noopener">{s.title}</a> : s.title}
+                  {(s.authors || s.journal || s.date) && (
+                    <span class="about">{[s.authors, s.journal, s.date].filter(Boolean).join(' · ')}</span>
+                  )}
+                  {reviewsOf(s.url).map((r) => (
+                    <a class="review" href={`/${r.slug}/`}><Icon name="file" />EBNEO review: {r.title.replace(/^EBNEO commentary\s*[:–-]\s*/i, '')}</a>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </Fragment>
+    ))}
+  </section>
+
+  <style>
+    .years { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 700; }
+    .month { margin-bottom: 18px; }
+    .month h3 { margin-top: 0; }
+    .month ul { padding-left: 1.2em; margin: 0; }
+    .month li { margin: 0 0 14px; }
+    .month li:last-child { margin-bottom: 0; }
+    .month li a { overflow-wrap: anywhere; }
+    .about { display: block; font-size: .88rem; color: var(--ink-soft); }
+    .review { display: flex; align-items: baseline; gap: .4em; font-size: .88rem; font-weight: 700; margin-top: 2px; }
+    .review :global(.icon) { width: .95em; height: .95em; flex: none; align-self: center; }
+  </style>
+</Base>

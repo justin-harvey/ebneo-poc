@@ -258,6 +258,9 @@ copies the lists from `roster_members`, which stays as a backup that nothing rea
 original wording are in `src/data/pageText.mjs`; `materialize-pages.mjs` writes the changes to `src/data/pages.json`. The build
 stops if a page has no row, so a page added to `pageText.mjs` needs a row in a new migration, applied first.
 
+**Monthly articles (migration `0011`, 2026-12-22):** one `site_content` row, `articles`, written to `src/data/articles.json` by
+`materialize-articles.mjs`. While it is empty, `/articles/` is left out of the menu and sitemap and marked `noindex`.
+
 ## 11. What's next
 
 - **S7 (in progress):**

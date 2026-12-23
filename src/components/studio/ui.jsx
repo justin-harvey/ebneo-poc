@@ -60,3 +60,21 @@ export function Field({ label, value, onChange, type = 'text', placeholder, list
     </div>
   );
 }
+
+// Save and undo for a tab that saves as one document. `children` go on the right.
+export function SaveBar({ dirty, saving, onSave, onUndo, msg, children, ...rest }) {
+  return (
+    <div className="st-card st-savebar" {...rest}>
+      <div className="st-toolbar">
+        <button className="st-btn primary" onClick={onSave} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <button className="st-btn" onClick={onUndo} disabled={!dirty || saving}>Undo my changes</button>
+        <span className="st-help" style={dirty ? { color: '#b45309', fontWeight: 600 } : undefined}>
+          {dirty ? 'Unsaved changes' : 'Everything is saved'}
+        </span>
+        <div className="st-spacer" />
+        {children}
+      </div>
+      <div role="status">{msg && <div className={`st-note ${msg.kind}`} style={{ marginBottom: 0 }}>{msg.text}</div>}</div>
+    </div>
+  );
+}

@@ -45,6 +45,11 @@ Each summary pairs a structured abstract of the primary literature with a brief 
     line('heading', 'Main heading', 'Reviews & Commentaries'),
     text('intro', 'Introduction', 'Structured critical appraisals of recent, high-impact neonatal trials. Search and filter {count} commentaries.'),
   ] },
+  { key: 'articles', label: 'Articles', path: '/articles/', note: 'The articles themselves are in the Articles tab.', fields: [
+    line('heading', 'Main heading', 'Monthly Articles'),
+    text('intro', 'Introduction', 'The neonatal research articles EBNEO has selected each month, kept here for finding evidence and preparing journal clubs.'),
+    text('empty', 'Shown while the list is empty', 'The first monthly list will appear here soon.'),
+  ] },
   { key: 'vote', label: 'Vote', path: '/vote/', note: 'The studies and dates are in the Votes tab.', fields: [
     line('heading', 'Main heading', 'Cast Your Vote'),
     text('intro', 'Introduction', 'The EBNEO community selects the neonatal research that matters most.'),

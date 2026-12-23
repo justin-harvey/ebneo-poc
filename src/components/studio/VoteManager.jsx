@@ -3,12 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import { studyUrl } from '../../lib/safeOutput.mjs';
-import { findStudies } from '../../lib/pubmed.mjs';
+import { MONTH_RE } from '../../lib/articles.mjs';
+import { addMonths, ArticlePicker, dayName, EMPTY_STUDY, monthName, StudyFields, StudyFinder, today } from './studies.jsx';
 import { BRAND_BLUE, confirmLeave, dirtyViews, Field, Info, snap, useUnsavedGuard } from './ui.jsx';
 
 const QUESTION = 'Which study is most likely to impact neonatal care?';
-const EMPTY_STUDY = { title: '', authors: '', journal: '', date: '', url: '' };
-const MONTH_RE = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const STATUS = {
   draft: { label: 'Draft', badge: 'draft' },
   scheduled: { label: 'Scheduled', badge: 'scheduled' },
@@ -16,18 +15,10 @@ const STATUS = {
   closed: { label: 'Closed', badge: 'closed' },
 };
 
-const today = () => new Date().toISOString().slice(0, 10); // UTC, like the database
-const addMonths = (month, n) => {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
-};
 const monthDates = (month) => {
   const [y, m] = month.split('-').map(Number);
   return { opens_on: `${month}-01`, closes_on: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) };
 };
-const say = (value, options) => new Date(value).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
-const monthName = (m) => (MONTH_RE.test(m) ? say(`${m}-01`, { month: 'long', year: 'numeric' }) : 'No month');
-const dayName = (d) => say(d, { day: 'numeric', month: 'long', year: 'numeric' });
 const sum = (tallies) => Object.values(tallies || {}).reduce((a, b) => a + Number(b || 0), 0);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -56,57 +47,6 @@ function problems(e, going) {
     }
   }
   return out;
-}
-
-// ---------------------------------------------------------------- find a study
-function StudyFinder({ onAdd, taken }) {
-  const [q, setQ] = useState('');
-  const [found, setFound] = useState(null);
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function search(ev) {
-    ev.preventDefault();
-    if (!q.trim()) return;
-    setBusy(true); setMsg(''); setFound(null);
-    try {
-      const studies = await findStudies(q);
-      setFound(studies);
-      if (!studies.length) setMsg('PubMed found nothing for that. Try other words, or add the study by hand.');
-    } catch (e) {
-      setMsg(/PubMed/.test(e.message) ? e.message : 'Could not reach PubMed. Try again, or add the study by hand.');
-    }
-    setBusy(false);
-  }
-
-  return (
-    <div className="st-card" style={{ background: '#f8fafc' }} data-tour="study-finder">
-      <form onSubmit={search}>
-        <label className="st-label" htmlFor="study-q" style={{ marginTop: 0 }}>Find a study on PubMed</label>
-        <div className="st-toolbar" style={{ flexWrap: 'nowrap' }}>
-          <input id="study-q" className="st-input" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Words from the title, a PubMed link, a PMID or a DOI" />
-          <button className="st-btn blue" type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
-        </div>
-      </form>
-      <div role="status">{msg && <p className="st-help">{msg}</p>}</div>
-      {found?.map((s) => {
-        const added = taken.includes(s.url);
-        return (
-          <div key={s.url} className="st-found">
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600 }}>{s.title}</div>
-              <div className="st-help">
-                {[s.authors, s.journal, s.date].filter(Boolean).join(' · ')} ·{' '}
-                <a className="st-link" href={s.url} target="_blank" rel="noopener">Open in PubMed</a>
-              </div>
-            </div>
-            <button className="st-btn" disabled={added} onClick={() => onAdd(s)}>{added ? 'Added' : '+ Add'}</button>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 function Preview({ e }) {
@@ -264,7 +204,10 @@ function VoteEditor({ initial, usedMonths, openPoll, onDone, onBack }) {
               ? <div className="st-note info">{votes === undefined ? 'Checking for votes…' : votes === null
                 ? 'Could not check for votes, so the list is locked for now. Reload the page to try again.'
                 : `${plural(sum(votes), 'vote')} so far. You can correct details, but not add, remove or reorder studies.`}</div>
-              : <StudyFinder onAdd={add} taken={e.options.map((o) => o.url)} />}
+              : <>
+                <ArticlePicker month={e.month} onAdd={add} taken={e.options.map((o) => o.url)} />
+                <StudyFinder onAdd={add} taken={e.options.map((o) => o.url)} />
+              </>}
             {e.options.map((o, i) => (
               <div key={i} className="st-study">
                 <div className="st-member-move">
@@ -275,13 +218,7 @@ function VoteEditor({ initial, usedMonths, openPoll, onDone, onBack }) {
                   </>}
                 </div>
                 <div className="st-member-fields">
-                  <Field label="Title" value={o.title} onChange={(v) => setStudy(i, 'title', v)} />
-                  <div className="st-row3">
-                    <Field label="Authors" value={o.authors} onChange={(v) => setStudy(i, 'authors', v)} />
-                    <Field label="Journal" value={o.journal} onChange={(v) => setStudy(i, 'journal', v)} />
-                    <Field label="Date" value={o.date} onChange={(v) => setStudy(i, 'date', v)} />
-                  </div>
-                  <Field label="Link to the study" value={o.url} onChange={(v) => setStudy(i, 'url', v)} placeholder="https://" />
+                  <StudyFields study={o} onChange={(k, v) => setStudy(i, k, v)} />
                   {past && <Field label="Final votes" type="number" value={e.results?.[i] ?? ''} onChange={(v) => setResult(i, v)} />}
                   {!locked && <button className="st-btn danger" style={{ marginTop: '.6rem' }} onClick={() => remove(i)}>Remove</button>}
                 </div>

@@ -13,6 +13,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { supabase, supabaseConfigured, FIGURES_BUCKET } from './supabaseClient.js';
 import { BRAND_BLUE, BRAND_GREEN, confirmLeave, dirtyViews, Field, Info, snap, useUnsavedGuard } from './ui.jsx';
+import ArticleManager from './ArticleManager.jsx';
 import VoteManager from './VoteManager.jsx';
 import PeopleManager from './PeopleManager.jsx';
 import PagesManager from './PagesManager.jsx';
@@ -689,8 +690,8 @@ const TOUR_STEPS = [
   },
   {
     tab: 'commentaries', target: '[data-tour="tabs"]',
-    title: 'Five sections',
-    body: 'Everything lives under these five tabs: Commentaries (the article summaries), Pages (the website’s own text), People (who is shown on the Team page), Votes (the monthly ballot), and Comments (what readers send in).',
+    title: 'Six sections',
+    body: 'Everything lives under these six tabs: Commentaries (the article summaries), Pages (the website’s own text), People (who is shown on the Team page), Articles (the monthly list), Votes (the monthly ballot), and Comments (what readers send in).',
   },
   {
     tab: 'commentaries', target: '[data-tour="new-commentary"]',
@@ -718,9 +719,14 @@ const TOUR_STEPS = [
     body: 'Use the ↑ / ↓ buttons to change the order of people or groups, and the “Group” menu to move someone to another group. One Save button covers the whole page.',
   },
   {
+    tab: 'articles', target: '[data-tour="articles"]',
+    title: 'The monthly articles',
+    body: 'Choose a month, search PubMed for each article, and click Save. The list stays on the Articles page for good, and you can pick from it when you put a vote together.',
+  },
+  {
     tab: 'polls', target: '[data-tour="new-poll"]',
     title: 'The monthly vote',
-    body: 'This tab shows the vote that is open now, the ones coming up, and past results. To start one, click “+ New vote” and search PubMed for each study. The details fill in for you.',
+    body: 'This tab shows the vote that is open now, the ones coming up, and past results. To start one, click “+ New vote” and pick from the month’s articles, or search PubMed. The details fill in for you.',
   },
   {
     tab: 'polls', target: '[data-tour="new-poll"]',
@@ -818,7 +824,7 @@ function Tour({ steps, step, onNext, onPrev, onClose, goTo }) {
 export default function StudioApp() {
   const [session, setSession] = useState(undefined); // undefined=loading
   const [editor, setEditor] = useState(undefined);   // undefined=unknown, null=not-editor, {role}
-  const [tab, setTab] = useState('commentaries');    // commentaries | pages | people | polls | comments
+  const [tab, setTab] = useState('commentaries');    // commentaries | pages | people | articles | polls | comments
   const [waiting, setWaiting] = useState(0);         // comments awaiting approval
   const [view, setView] = useState({ name: 'list' });
   const [tour, setTour] = useState(null);            // null=closed, else { steps, i }
@@ -909,6 +915,7 @@ export default function StudioApp() {
             { id: 'commentaries', label: 'Commentaries', tip: 'The article summaries. Create, edit, and publish commentaries here.' },
             { id: 'pages', label: 'Pages', tip: 'The website’s own text, page by page: Home, About, For authors and so on.' },
             { id: 'people', label: 'People', tip: 'The people shown on the Team page (/team), in groups you can name and reorder.' },
+            { id: 'articles', label: 'Articles', tip: 'The articles EBNEO posts each month, kept on the Articles page by year and month.' },
             { id: 'polls', label: 'Votes', tip: 'The monthly study vote. Prepare next month’s ballot here and it opens by itself.' },
             { id: 'comments', label: waiting ? `Comments (${waiting})` : 'Comments', tip: 'Comments from readers. Nothing appears on the site until you approve it.' },
           ].map((t) => (
@@ -944,6 +951,7 @@ export default function StudioApp() {
         )}
         {tab === 'pages' && <PagesManager />}
         {tab === 'people' && <PeopleManager />}
+        {tab === 'articles' && <ArticleManager />}
         {tab === 'polls' && <VoteManager />}
         {tab === 'comments' && <CommentManager onChange={countWaiting} />}
       </main>

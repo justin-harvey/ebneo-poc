@@ -1,11 +1,13 @@
 ---
 import Icon from './Icon.astro';
 import { DONATE_URL } from '../data/society';
+import { months } from '../data/articles.json';
 const path = Astro.url.pathname;
 const nav = [
   { href: '/about/', label: 'About', icon: 'info' },
   { href: '/team/', label: 'Team', icon: 'users' },
   { href: '/reviews/', label: 'Reviews', icon: 'file' },
+  ...(months.length ? [{ href: '/articles/', label: 'Articles', icon: 'activity' }] : []),
   { href: '/vote/', label: 'Vote', icon: 'award' },
   { href: '/impact/', label: 'Article of the Year', icon: 'award2' },
   { href: '/authors/', label: 'Authors', icon: 'edit' },

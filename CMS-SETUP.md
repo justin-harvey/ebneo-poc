@@ -96,6 +96,18 @@ Edited under the **People** tab. People are shown in groups, such as the Executi
 
 If someone else saved while you were editing, Studio tells you instead of overwriting their work.
 
+## The monthly articles
+
+The articles EBNEO posts each month are kept under the **Articles** tab and shown on the Articles page, by year and month.
+
+1. Choose the **Month**. You can fill in earlier months too.
+2. Search PubMed for each article and click **+ Add**, or use **+ Add an article by hand**.
+3. Click **Save**. Everything saved is public; the website updates in a minute or two.
+
+- The page joins the website's menu once it has its first article.
+- If EBNEO has reviewed an article, a link to the review appears by itself.
+- When you put a vote together, you can pick studies from this list.
+
 ## The monthly vote
 
 Votes are put together under the **Votes** tab, which shows what is open now, what is coming up, and past results.
